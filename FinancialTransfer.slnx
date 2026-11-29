@@ -1,20 +1,18 @@
 <Solution>
-  <Folder Name="/Core/">
-    <Project Path="Core/FinancialTransfer.Application/FinancialTransfer.Application.csproj" />
-    <Project Path="Core/FinancialTransfer.Domain/FinancialTransfer.Domain.csproj" />
+  <Folder Name="/src/" />
+  <Folder Name="/src/Core/">
+    <Project Path="src/Core/FinancialTransfer.Application/FinancialTransfer.Application.csproj" />
+    <Project Path="src/Core/FinancialTransfer.Domain/FinancialTransfer.Domain.csproj" />
   </Folder>
-  <Folder Name="/Infrastructure/">
-    <Project Path="Infrastructure/FinancialTransfer.Infrastructure/FinancialTransfer.Infrastructure.csproj" />
-    <Project Path="Infrastructure/FinancialTransfer.Persistence/FinancialTransfer.Persistence.csproj" />
+  <Folder Name="/src/Infrastructure/">
+    <Project Path="src/Infrastructure/FinancialTransfer.Infrastructure/FinancialTransfer.Infrastructure.csproj" />
+    <Project Path="src/Infrastructure/FinancialTransfer.Persistence/FinancialTransfer.Persistence.csproj" />
   </Folder>
-  <Folder Name="/Mapper/">
-    <Project Path="Mapper/FinancialTransfer.Mapper/FinancialTransfer.Mapper.csproj" />
+  <Folder Name="/src/Presentation/">
+    <Project Path="src/Presentation/FinancialTransfer.WebAPI/FinancialTransfer.WebAPI.csproj" />
   </Folder>
-  <Folder Name="/Presentation/">
-    <Project Path="Presentation/FinancialTransfer.WebAPI/FinancialTransfer.WebAPI.csproj" />
-  </Folder>
-  <Folder Name="/Tests/">
-    <Project Path="Tests/FinancialTransfer.IntegrationTests/FinancialTransfer.IntegrationTests.csproj" />
-    <Project Path="Tests/FinancialTransfer.UnitTests/FinancialTransfer.UnitTests.csproj" />
+  <Folder Name="/tests/">
+    <Project Path="tests/FinancialTransfer.IntegrationTests/FinancialTransfer.IntegrationTests.csproj" />
+    <Project Path="tests/FinancialTransfer.UnitTests/FinancialTransfer.UnitTests.csproj" />
   </Folder>
 </Solution>
