@@ -1,0 +1,10 @@
+bin/
+obj/
+/packages/
+riderModule.iml
+/_ReSharper.Caches/
+# Claude superpowers specs/plans
+docs/superpowers/
+*.user
+.idea/
+TestResults/
