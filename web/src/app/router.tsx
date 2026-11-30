@@ -11,6 +11,8 @@ import { ReportsPage } from '../features/reports/ReportsPage';
 import { TransferPage } from '../features/transfer/TransferPage';
 import { roleHome } from './nextPath';
 import { NotFound } from './NotFound';
+import { CustomersPage } from '../features/admin-customers/CustomersPage';
+import { CustomerDetailPage } from '../features/admin-customers/CustomerDetailPage';
 import { Placeholder } from './Placeholder';
 import { RequireAuth } from './RequireAuth';
 import { Shell } from './Shell';
@@ -35,12 +37,12 @@ export const routes: RouteObject[] = [
       { index: true, element: <Home /> },
       { path: 'sifre-degistir', element: <ChangePasswordPage /> },
       { path: 'raporlar', element: <ReportsPage /> },
+      { path: 'hesaplar/:id', element: <AccountDetailPage /> },
       { path: 'islemler/:transactionNumber', element: <TransactionDetailPage /> },
       {
         element: <RequireAuth role="Customer" />,
         children: [
           { path: 'hesaplar', element: <AccountsPage /> },
-          { path: 'hesaplar/:id', element: <AccountDetailPage /> },
           { path: 'transfer', element: <TransferPage /> },
           { path: 'toplu-transfer', element: <BatchTransferPage /> },
         ],
@@ -48,8 +50,8 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth role="Admin" />,
         children: [
-          { path: 'yonetim/musteriler', element: <Placeholder title="Müşteriler" /> },
-          { path: 'yonetim/musteriler/:id', element: <Placeholder title="Müşteri detayı" /> },
+          { path: 'yonetim/musteriler', element: <CustomersPage /> },
+          { path: 'yonetim/musteriler/:id', element: <CustomerDetailPage /> },
           { path: 'yonetim/islemler', element: <Placeholder title="İşlemler" /> },
         ],
       },

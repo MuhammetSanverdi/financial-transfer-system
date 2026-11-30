@@ -1,6 +1,7 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, type ApiResult } from './client';
 import type { components } from './schema';
+import type { AccountStatus } from '../lib/labels';
 
 type Schemas = components['schemas'];
 export type Account = Schemas['AccountResponse'];
@@ -18,6 +19,10 @@ export type PeriodicItem = Schemas['PeriodicReportItem'];
 export type ReportPeriod = Schemas['ReportPeriod'];
 export type TransactionStats = Schemas['TransactionStatsResponse'];
 export type CustomerListItem = Schemas['CustomerListItemResponse'];
+export type CustomerPage = Schemas['PagedResponseOfCustomerListItemResponse'];
+export type Customer = Schemas['CustomerResponse'];
+export type CreateCustomerRequest = Schemas['CreateCustomerCommandRequest'];
+export type UpdateCustomerRequest = Schemas['UpdateCustomerCommandRequest'];
 export type BatchTransferResult = Schemas['BatchTransferResponse'];
 
 // One place for cache keys, so mutations invalidate exactly what screens read.
@@ -142,12 +147,76 @@ export function useTransaction(transactionNumber: string) {
   });
 }
 
-export function useOpenAccount() {
+// Without a customerId the signed-in customer's own account is opened; with one, an admin opens it for that customer.
+export function useOpenAccount(customerId?: string) {
+  const queryClient = useQueryClient();
+  const path = customerId ? `/api/customers/${encodeURIComponent(customerId)}/accounts` : '/api/accounts';
+  return useMutation({
+    mutationFn: async (body: CreateAccountRequest) => (await apiFetch<Account>(path, { method: 'POST', body: JSON.stringify(body) })).data,
+    onSuccess: () => {
+      if (customerId) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.customer(customerId) });
+        return queryClient.invalidateQueries({ queryKey: ['customers'] });
+      }
+      return queryClient.invalidateQueries({ queryKey: queryKeys.myAccounts });
+    },
+  });
+}
+
+export const CUSTOMER_PAGE_SIZE = 20;
+
+export function useCustomers(search: string, page: number) {
+  const params = { Search: search, Page: page, PageSize: CUSTOMER_PAGE_SIZE };
+  return useQuery({
+    queryKey: queryKeys.customers(params),
+    queryFn: ({ signal }) =>
+      get<CustomerPage>(
+        `/api/customers?${new URLSearchParams({ Search: search, Page: String(page), PageSize: String(CUSTOMER_PAGE_SIZE) })}`,
+        signal,
+      ),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCustomer(id: string) {
+  return useQuery({
+    queryKey: queryKeys.customer(id),
+    queryFn: ({ signal }) => get<Customer>(`/api/customers/${encodeURIComponent(id)}`, signal),
+  });
+}
+
+export function useCreateCustomer() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (body: CreateAccountRequest) =>
-      (await apiFetch<Account>('/api/accounts', { method: 'POST', body: JSON.stringify(body) })).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.myAccounts }),
+    mutationFn: async (body: CreateCustomerRequest) =>
+      (await apiFetch<Customer>('/api/customers', { method: 'POST', body: JSON.stringify(body) })).data,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['customers'] }),
+  });
+}
+
+export function useUpdateCustomer(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: UpdateCustomerRequest) =>
+      (await apiFetch<Customer>(`/api/customers/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(body) })).data,
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.customer(id) }),
+      queryClient.invalidateQueries({ queryKey: ['customers'] }),
+    ]),
+  });
+}
+
+export function useSetAccountStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: AccountStatus }) =>
+      (await apiFetch<Account>(`/api/accounts/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status }) })).data,
+    // A 409 means someone else changed it: refetch either way so the screen shows the truth.
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['customer'] }),
+        queryClient.invalidateQueries({ queryKey: ['account'] }),
+      ]),
   });
 }
 

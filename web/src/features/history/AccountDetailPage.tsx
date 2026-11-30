@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router';
 import { apiDownload } from '../../api/client';
 import { ApiError } from '../../api/errors';
 import { useAccount, useAccountHistory, type Account } from '../../api/queries';
+import { useSession } from '../../app/useSession';
 import { NotFound } from '../../app/NotFound';
 import { toBusinessDate } from '../../lib/dates';
 import { saveBlob } from '../../lib/download';
@@ -23,6 +24,8 @@ import styles from './AccountDetailPage.module.css';
 export function AccountDetailPage() {
   const { id = '' } = useParams();
   const account = useAccount(id);
+  const { user } = useSession();
+  const role = user?.role;
 
   // A foreign or unknown account is a 404 from the API; it looks the same as a missing page.
   if (account.error instanceof ApiError && account.error.status === 404) return <NotFound />;
@@ -51,7 +54,7 @@ export function AccountDetailPage() {
           </p>
         </div>
         {/* A passive account cannot send money, so it gets no send action. */}
-        {a.status === 'Active' ? (
+        {a.status === 'Active' && role === 'Customer' ? (
           <ButtonLink to={`/transfer?from=${encodeURIComponent(a.id)}`} variant="primary">
             Para gönder
           </ButtonLink>

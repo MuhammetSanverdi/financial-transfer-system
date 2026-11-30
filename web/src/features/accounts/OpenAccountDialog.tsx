@@ -18,18 +18,19 @@ const currencyOptions: SelectOption[] = [
   { value: 'EUR', label: 'Euro', meta: currencyLabels.EUR },
 ];
 
-type Props = { open: boolean; onClose: () => void };
+// customerId: an admin opening an account for that customer.
+type Props = { open: boolean; onClose: () => void; customerId?: string };
 
-export function OpenAccountDialog({ open, onClose }: Props) {
+export function OpenAccountDialog({ open, onClose, customerId }: Props) {
   // Remounted per opening so every opening starts with an empty form.
-  return open ? <OpenAccountForm onClose={onClose} /> : null;
+  return open ? <OpenAccountForm onClose={onClose} customerId={customerId} /> : null;
 }
 
-function OpenAccountForm({ onClose }: { onClose: () => void }) {
+function OpenAccountForm({ onClose, customerId }: { onClose: () => void; customerId?: string }) {
   const [name, setName] = useState('');
   const [currency, setCurrency] = useState<Currency>('TRY');
   const [nameError, setNameError] = useState<string | null>(null);
-  const openAccount = useOpenAccount();
+  const openAccount = useOpenAccount(customerId);
   const toast = useToast();
   // Enter and a click in the same tick must not send twice; isPending updates only on the next render.
   const sending = useRef(false);
