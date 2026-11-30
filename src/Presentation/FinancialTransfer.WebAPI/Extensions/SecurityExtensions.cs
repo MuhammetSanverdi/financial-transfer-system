@@ -38,6 +38,16 @@ public static class SecurityExtensions
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
                 }));
+
+            // Per user on deposits, withdrawals and transfers.
+            options.AddPolicy(AuthPolicies.MoneyRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.User.FindFirst(AuthClaimTypes.Subject)?.Value ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = configuration.GetValue("RateLimiting:Money:PermitLimit", 30),
+                    Window = TimeSpan.FromSeconds(configuration.GetValue("RateLimiting:Money:WindowSeconds", 10)),
+                    QueueLimit = 0
+                }));
         });
 
         return services;

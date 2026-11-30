@@ -143,3 +143,35 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   violation and retrying inside the same transaction is impossible in PostgreSQL (the transaction is aborted).
 - Account lookup (for choosing a transfer target) returns only the masked holder name, currency and active flag,
   and is rate limited per user (30/min) against enumeration.
+
+## Money movement
+
+- Deposit, withdrawal and transfer share one `MoneyMovementProcessor`; handlers only authorize (deposit/withdrawal:
+  admin any account, customer own; transfer: customers only, own source, target by account number) and then call it.
+  The processor takes the user id as input instead of reading the HTTP user, so a seeder can reuse it.
+- The commands handle their own transaction (`IHandlesOwnTransaction`): a business failure (insufficient funds,
+  passive account, currency mismatch) is committed as a `Failed` transaction and counted in the daily summary,
+  then returned as 422 with the transaction in `data`.
+- Flow: idempotency lookup → begin transaction → insert `Pending` → `SELECT … FOR UPDATE` on the accounts (id
+  order) → domain checks on the locked rows → balances, ledger entries with `BalanceAfter`, summary upserts →
+  `Completed`/`Failed` → commit. Locks are held only for this short, I/O-free section.
+- Idempotency: every request needs an `Idempotency-Key` header (UUID). `(user, key)` is unique; the request is
+  fingerprinted with a SHA-256 `RequestHash` (type, accounts, amount as `F2`, description; invariant culture).
+  Same key + same hash replays the stored outcome with its original status and `Idempotency-Replayed: true`;
+  same key + different payload → 409. Keys are per user, so two users can use the same key. The key is stored in
+  canonical form (`Guid.ToString("D")`, lowercase), so different spellings of the same UUID are one key.
+- Two identical requests can both miss the lookup. The second insert then waits on the unique index and gets
+  `23505` on `ux_financial_transactions_user_idempotency_key` once the first commits; the processor rolls back and
+  replays the committed outcome instead of returning an error. The constraint name is read from the exception's
+  `Data`, so the Application layer needs no Npgsql reference.
+- The transaction's currency is read (untracked) before the insert, because the row is immutable after insert
+  except for the status fields; account currency never changes, so this read cannot go stale.
+- Daily summaries are written with one `INSERT … ON CONFLICT (account_id, date, type) DO UPDATE SET x = x + EXCLUDED.x`
+  (no read-modify-write). Amounts go In on the credited account and Out on the debited one; only the initiating
+  account counts the transaction, so a transfer is not counted twice.
+- Validation: amount > 0, ≤ `Transactions:MaxAmount`, at most 2 decimals (`amount == Math.Round(amount, 2)`),
+  description ≤ 250, key is a UUID. Same-account transfers are rejected with 400 before anything is written.
+- Rate limit `money`: fixed window per user (`RateLimiting:Money:PermitLimit` per `RateLimiting:Money:WindowSeconds`,
+  defaults 30 per 10 s), 429 as ProblemDetails. Its own keys, so it is tuned independently of the `auth` limit.
+- Rejected: optimistic concurrency only (retries under contention on hot accounts); a serializable isolation level
+  (retry storms); a separate idempotency table (the unique index on the transaction row is enough).

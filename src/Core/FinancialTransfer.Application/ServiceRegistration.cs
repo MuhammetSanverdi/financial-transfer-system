@@ -6,6 +6,7 @@ using FinancialTransfer.Application.Mapping;
 using FinancialTransfer.Application.Options;
 using FinancialTransfer.Application.Services;
 using FinancialTransfer.Application.Services.Auth;
+using FinancialTransfer.Application.Services.MoneyMovement;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +43,7 @@ public static class ServiceRegistration
         services.AddSingleton<IMapper, Mapper>();
         services.AddScoped<AuthTokenIssuer>();
         services.AddScoped<AccountAccessGuard>();
+        services.AddScoped<MoneyMovementProcessor>();
 
         return services;
     }

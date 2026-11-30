@@ -16,4 +16,9 @@ public static class ResponseMessages
     public const string CustomerNotFound = "Customer not found.";
     public const string AccountNotFound = "Account not found.";
     public const string AccountNumberUnavailable = "Could not allocate an account number. Please retry.";
+    public const string RecipientAccountNotFound = "Recipient account not found.";
+    public const string IdempotencyKeyReused = "This Idempotency-Key was already used with a different request.";
+    public const string InsufficientFunds = "Insufficient funds.";
+    public const string AccountPassive = "The account is passive.";
+    public const string CurrencyMismatch = "The source and target account currencies differ.";
 }
