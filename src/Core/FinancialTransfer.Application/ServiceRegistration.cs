@@ -1,6 +1,8 @@
 using System.Reflection;
 using FinancialTransfer.Application.Abstractions.Messaging;
+using FinancialTransfer.Application.Abstractions;
 using FinancialTransfer.Application.Behaviors;
+using FinancialTransfer.Application.Mapping;
 using FinancialTransfer.Application.Options;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
@@ -33,6 +35,9 @@ public static class ServiceRegistration
             .ValidateDataAnnotations().ValidateOnStart();
         services.AddOptions<ReportingOptions>().Bind(configuration.GetSection(ReportingOptions.SectionName))
             .ValidateDataAnnotations().ValidateOnStart();
+
+        services.AddSingleton(MapsterConfig.Create());
+        services.AddSingleton<IMapper, Mapper>();
 
         return services;
     }

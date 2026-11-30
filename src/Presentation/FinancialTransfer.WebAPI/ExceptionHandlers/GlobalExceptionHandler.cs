@@ -1,0 +1,41 @@
+using FinancialTransfer.Application.Constants;
+using FinancialTransfer.WebAPI.Common;
+using Microsoft.AspNetCore.Diagnostics;
+
+namespace FinancialTransfer.WebAPI.ExceptionHandlers;
+
+public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
+{
+    private const int ClientClosedRequest = 499;
+
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    {
+        if (exception is OperationCanceledException && httpContext.RequestAborted.IsCancellationRequested)
+        {
+            logger.LogInformation("Request was cancelled by the client: {Method} {Path}",
+                httpContext.Request.Method, httpContext.Request.Path);
+            httpContext.Response.StatusCode = ClientClosedRequest;
+            return true;
+        }
+
+        int status;
+        string title;
+        if (exception is BadHttpRequestException)
+        {
+            status = StatusCodes.Status400BadRequest;
+            title = ResponseMessages.InvalidRequest;
+            logger.LogWarning(exception, "Bad request: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+        }
+        else
+        {
+            status = StatusCodes.Status500InternalServerError;
+            title = ResponseMessages.UnexpectedError;
+            logger.LogError(exception, "Unhandled exception: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+        }
+
+        var problem = ResultHttpMapper.CreateProblemDetails(status, title, httpContext);
+        httpContext.Response.StatusCode = status;
+        await httpContext.Response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json", cancellationToken);
+        return true;
+    }
+}
