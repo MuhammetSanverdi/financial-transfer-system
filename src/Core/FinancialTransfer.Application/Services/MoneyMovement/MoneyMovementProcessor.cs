@@ -75,21 +75,13 @@ public sealed class MoneyMovementProcessor(
         await using var dbTransaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         try
         {
-            var now = timeProvider.GetUtcNow().UtcDateTime;
-            var businessDate = businessCalendar.GetBusinessDate(now);
+            var (now, businessDate) = ReadClock();
             var transaction = FinancialTransaction.Start(TransactionNumberGenerator.Generate(businessDate), request.Type, request.Amount,
                 initiatingAccount.Currency, request.SourceAccountId, request.TargetAccountId, request.Description,
                 request.InitiatedByUserId, request.IdempotencyKey, requestHash, batchId: null, now);
             await transactionRepository.AddAsync(transaction, cancellationToken);
-
-            try
+            if (!await TryClaimIdempotencyKeyAsync(dbTransaction, IdempotencyIndex, cancellationToken))
             {
-                await unitOfWork.SaveAsync(cancellationToken);
-            }
-            catch (DbUpdateException exception) when (exception.IsUniqueViolation(IdempotencyIndex))
-            {
-                await dbTransaction.RollbackAsync(CancellationToken.None);
-                logger.LogInformation("Idempotency key race lost; replaying the committed outcome.");
                 return null;
             }
 
@@ -102,8 +94,7 @@ public sealed class MoneyMovementProcessor(
             }
 
             // Read after the lock, so created_at follows the order in which balances change.
-            now = timeProvider.GetUtcNow().UtcDateTime;
-            businessDate = businessCalendar.GetBusinessDate(now);
+            (now, businessDate) = ReadClock();
             var source = accounts.FirstOrDefault(a => a.Id == request.SourceAccountId);
             var target = accounts.FirstOrDefault(a => a.Id == request.TargetAccountId);
 
@@ -196,21 +187,13 @@ public sealed class MoneyMovementProcessor(
         await using var dbTransaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
         try
         {
-            var now = timeProvider.GetUtcNow().UtcDateTime;
-            var businessDate = businessCalendar.GetBusinessDate(now);
+            var (now, businessDate) = ReadClock();
             var totalAmount = request.Items.Sum(i => i.Amount);
             var batch = TransferBatch.Start(request.SourceAccountId, request.Items.Count, totalAmount, request.IdempotencyKey,
                 request.RequestHash, request.InitiatedByUserId, now);
             await transferBatchRepository.AddAsync(batch, cancellationToken);
-
-            try
+            if (!await TryClaimIdempotencyKeyAsync(dbTransaction, BatchIdempotencyIndex, cancellationToken))
             {
-                await unitOfWork.SaveAsync(cancellationToken);
-            }
-            catch (DbUpdateException exception) when (exception.IsUniqueViolation(BatchIdempotencyIndex))
-            {
-                await dbTransaction.RollbackAsync(CancellationToken.None);
-                logger.LogInformation("Batch idempotency key race lost; replaying the committed outcome.");
                 return null;
             }
 
@@ -224,8 +207,7 @@ public sealed class MoneyMovementProcessor(
             }
 
             // Read after the lock, so created_at follows the order in which balances change.
-            now = timeProvider.GetUtcNow().UtcDateTime;
-            businessDate = businessCalendar.GetBusinessDate(now);
+            (now, businessDate) = ReadClock();
             var source = accounts[request.SourceAccountId];
             var transactions = new List<FinancialTransaction>(request.Items.Count);
             if (CheckBatch(source, request.Items, accounts, totalAmount) is { } failure)
@@ -274,6 +256,28 @@ public sealed class MoneyMovementProcessor(
             await dbTransaction.RollbackAsync(CancellationToken.None);
             throw;
         }
+    }
+
+    // Saves the Pending row. False when a concurrent request with the same key committed first; the caller then replays it.
+    private async Task<bool> TryClaimIdempotencyKeyAsync(IUnitOfWorkTransaction dbTransaction, string indexName, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await unitOfWork.SaveAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (exception.IsUniqueViolation(indexName))
+        {
+            await dbTransaction.RollbackAsync(CancellationToken.None);
+            logger.LogInformation("Idempotency key race lost on {IndexName}; replaying the committed outcome.", indexName);
+            return false;
+        }
+    }
+
+    private (DateTime Now, DateOnly BusinessDate) ReadClock()
+    {
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        return (now, businessCalendar.GetBusinessDate(now));
     }
 
     // The source is checked for the batch total; a source shortfall is reported without an account number.

@@ -12,21 +12,4 @@ public class WriteRepository<T>(FinancialTransferDbContext context) : IWriteRepo
     {
         await Table.AddAsync(entity, cancellationToken);
     }
-
-    public async Task AddRangeAsync(IList<T> entities, CancellationToken cancellationToken = default)
-    {
-        await Table.AddRangeAsync(entities, cancellationToken);
-    }
-
-    public Task<T> UpdateAsync(T entity, CancellationToken cancellationToken = default)
-    {
-        Table.Update(entity);
-        return Task.FromResult(entity);
-    }
-
-    public Task RemoveAsync(T entity, CancellationToken cancellationToken = default)
-    {
-        Table.Remove(entity);
-        return Task.CompletedTask;
-    }
 }
