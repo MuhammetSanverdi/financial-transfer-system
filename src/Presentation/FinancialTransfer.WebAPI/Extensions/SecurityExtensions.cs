@@ -2,14 +2,31 @@ using System.Threading.RateLimiting;
 using FinancialTransfer.Application.Constants;
 using FinancialTransfer.Domain.Concrete.Identity;
 using FinancialTransfer.WebAPI.Common;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 
 namespace FinancialTransfer.WebAPI.Extensions;
 
 public static class SecurityExtensions
 {
-    public static IServiceCollection AddApiSecurity(this IServiceCollection services)
+    public static IServiceCollection AddApiSecurity(this IServiceCollection services, IConfiguration configuration)
     {
+        if (configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+        {
+            services.Configure<ForwardedHeadersOptions>(options =>
+            {
+                options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+                options.ForwardLimit = 1;
+                // Defaults trust loopback only; trust just the configured proxy networks.
+                options.KnownIPNetworks.Clear();
+                options.KnownProxies.Clear();
+                foreach (var network in configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [])
+                {
+                    options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+                }
+            });
+        }
+
         services.AddAuthorizationBuilder()
             .AddPolicy(AuthPolicies.AdminOnly, policy => policy.RequireRole(RoleNames.Admin))
             .AddPolicy(AuthPolicies.CustomerOnly, policy => policy.RequireRole(RoleNames.Customer));

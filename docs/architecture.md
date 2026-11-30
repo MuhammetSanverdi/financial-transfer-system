@@ -443,6 +443,7 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
 
 ## Security: authentication & authorization
 
+- Behind a reverse proxy, `ForwardedHeaders:Enabled` makes the API trust `X-Forwarded-For`/`-Proto` only from `ForwardedHeaders:KnownNetworks`, so the per-IP `auth` rate limit sees the real client instead of the proxy.
 - ASP.NET Core Identity (`AddIdentityCore` + EF stores) for users, roles, password hashing and lockout
   (5 failures → 15 min). Password rules: 8+ chars, upper, lower, digit, symbol; email is unique. The minimum
   length lives in `PasswordRules.MinLength`, shared by the validator and the Identity options.

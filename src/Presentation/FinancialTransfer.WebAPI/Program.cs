@@ -14,7 +14,7 @@ builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddApiServices(builder.Configuration);
-builder.Services.AddApiSecurity();
+builder.Services.AddApiSecurity(builder.Configuration);
 builder.Services.AddApiDocumentation();
 
 var app = builder.Build();
@@ -36,6 +36,12 @@ if (app.Configuration.GetValue<bool>("Seed:DemoData"))
 {
     await using var scope = app.Services.CreateAsyncScope();
     await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedDemoDataAsync(CancellationToken.None);
+}
+
+// First, so logging and rate limiting see the real client IP behind the proxy.
+if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+{
+    app.UseForwardedHeaders();
 }
 
 app.UseSerilogRequestLogging();
