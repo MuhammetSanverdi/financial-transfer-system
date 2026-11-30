@@ -21,11 +21,14 @@ async function send(path: string, init: ApiRequestInit, token: string | null): P
   }
 }
 
-// One refresh-and-retry on 401; auth routes are excluded so a failed refresh cannot loop.
+// Their 401 means bad credentials or no session, not an expired access token.
+const NO_REFRESH_PATHS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout'];
+
+// One refresh-and-retry on 401; the session endpoints are excluded so a failed refresh cannot loop.
 async function sendWithRefresh(path: string, init: ApiRequestInit): Promise<Response> {
   const usedToken = session.getAccessToken();
   const response = await send(path, init, usedToken);
-  if (response.status !== 401 || path.startsWith('/api/auth/')) return response;
+  if (response.status !== 401 || NO_REFRESH_PATHS.includes(path)) return response;
 
   // Another request already refreshed while this one was in flight: just retry with the new token.
   const latest = session.getAccessToken();

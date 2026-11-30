@@ -41,6 +41,11 @@ async function requestRefresh(): Promise<boolean> {
 }
 
 export const session = {
+  // Identity changes on every sign-in, refresh and sign-out; for useSyncExternalStore.
+  snapshot(): LoginCommandResponse | null {
+    return current;
+  },
+
   getAccessToken(): string | null {
     return current?.accessToken ?? null;
   },

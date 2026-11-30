@@ -53,3 +53,61 @@ export const IconWarn = ({ size = 18 }: IconProps) => (
     <path d="M12 7.5v5.5M12 16.5v.01" />
   </Svg>
 );
+
+export const IconHome = ({ size = 17 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+  </Svg>
+);
+
+export const IconCard = ({ size = 17 }: IconProps) => (
+  <Svg size={size}>
+    <rect x="3" y="6" width="18" height="13" rx="2" />
+    <path d="M3 10h18" />
+  </Svg>
+);
+
+export const IconArrow = ({ size = 17 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M4 12h14M13 6l6 6-6 6" />
+  </Svg>
+);
+
+export const IconRows = ({ size = 17 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M4 7h10M4 12h14M4 17h8" />
+  </Svg>
+);
+
+export const IconClock = ({ size = 17 }: IconProps) => (
+  <Svg size={size}>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 8v4l3 2" />
+  </Svg>
+);
+
+export const IconChart = ({ size = 17 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M5 20V10M12 20V4M19 20v-7" />
+  </Svg>
+);
+
+export const IconUsers = ({ size = 17 }: IconProps) => (
+  <Svg size={size}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20c1-3.5 3.5-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.7.7 2.9 2.4 3.5 5.2" />
+  </Svg>
+);
+
+export const IconLock = ({ size = 17 }: IconProps) => (
+  <Svg size={size}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+  </Svg>
+);
+
+export const IconMenu = ({ size = 17 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Svg>
+);

@@ -148,6 +148,18 @@ describe('apiFetch', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('apiFetch_401FromChangePassword_RefreshesAndRetries', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(json({ data: { ...login, accessToken: 'new-token' } }))
+      .mockResolvedValueOnce(json({ data: login }));
+
+    await apiFetch('/api/auth/change-password', { method: 'POST', body: '{}' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(headerOf(fetchMock.mock.calls[2], 'Authorization')).toBe('Bearer new-token');
+  });
+
   it('apiFetch_Concurrent401s_ShareOneRefresh', async () => {
     let refreshCalls = 0;
     fetchMock.mockImplementation(async (path: string, init: RequestInit) => {
