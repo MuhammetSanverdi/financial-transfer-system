@@ -57,14 +57,15 @@ public sealed class AuthController : ApiControllerBase
         [FromServices] ICommandHandler<LogoutCommandRequest, IResult> handler,
         CancellationToken cancellationToken)
     {
-        var result = await handler.HandleAsync(new LogoutCommandRequest(Request.Cookies[RefreshCookieName]), cancellationToken);
+        await handler.HandleAsync(new LogoutCommandRequest(Request.Cookies[RefreshCookieName]), cancellationToken);
         DeleteRefreshCookie();
-        return result.IsSuccess ? NoContent() : ToActionResult(result);
+        return NoContent();
     }
 
     /// <summary>Changes the password of the current user and returns fresh tokens.</summary>
     [HttpPost("change-password")]
     [AllowWhenPasswordChangeRequired]
+    [EnableRateLimiting(AuthPolicies.AuthRateLimit)]
     [ProducesResponseType<SuccessDataResult<LoginCommandResponse>>(StatusCodes.Status200OK)]
     public async Task<IActionResult> ChangePasswordAsync(
         ChangePasswordCommandRequest request,

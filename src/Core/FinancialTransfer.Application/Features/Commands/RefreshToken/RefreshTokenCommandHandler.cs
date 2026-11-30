@@ -5,7 +5,6 @@ using FinancialTransfer.Application.Features.Commands.Login;
 using FinancialTransfer.Application.Repositories;
 using FinancialTransfer.Application.Results;
 using FinancialTransfer.Application.Services.Auth;
-using Microsoft.EntityFrameworkCore;
 
 namespace FinancialTransfer.Application.Features.Commands.RefreshToken;
 
@@ -47,16 +46,15 @@ public sealed class RefreshTokenCommandHandler(
             return Invalid();
         }
 
-        try
+        // Compare-and-swap: only one parallel request can revoke the old token, the other gets 401.
+        var newRefreshToken = tokenService.CreateRefreshToken();
+        if (!await refreshTokens.TryRevokeAsync(stored.Id, newRefreshToken.TokenHash, now, cancellationToken))
         {
-            var response = await tokenIssuer.IssueAsync(userWithRole.User, userWithRole.Role, stored, cancellationToken);
-            return new SuccessDataResult<LoginCommandResponse>(response);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            // A parallel request rotated the same token first.
             return Invalid();
         }
+
+        var response = await tokenIssuer.IssueAsync(userWithRole.User, userWithRole.Role, newRefreshToken, cancellationToken);
+        return new SuccessDataResult<LoginCommandResponse>(response);
     }
 
     private static ErrorDataResult<LoginCommandResponse> Invalid() =>

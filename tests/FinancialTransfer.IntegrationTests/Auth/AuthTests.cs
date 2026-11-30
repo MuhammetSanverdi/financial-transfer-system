@@ -136,6 +136,17 @@ public sealed class AuthTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Refresh_TwoParallelRequestsWithSameToken_OnlyOneSucceeds()
+    {
+        var token = GetRefreshCookie(await LoginAsync(AdminEmail, AdminPassword))!;
+
+        var responses = await Task.WhenAll(RefreshAsync(token), RefreshAsync(token));
+
+        responses.Count(r => r.StatusCode == HttpStatusCode.OK).ShouldBe(1);
+        responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized).ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Refresh_WithoutCookie_Returns401()
     {
         var response = await _client.PostAsync("/api/auth/refresh", null, CancellationToken);

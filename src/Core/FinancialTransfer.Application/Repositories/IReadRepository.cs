@@ -31,5 +31,5 @@ public interface IReadRepository<T> where T : class
 
     Task<int> CountAsync(Expression<Func<T, bool>>? predicate = null, CancellationToken cancellationToken = default);
 
-    Task<T?> GetByIdAsync(Guid id, bool tracking = true, CancellationToken cancellationToken = default);
+    Task<T?> GetByIdAsync(Guid id, bool enableTracking = false, CancellationToken cancellationToken = default);
 }

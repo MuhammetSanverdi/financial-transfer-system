@@ -15,14 +15,16 @@ public sealed class AuthTokenIssuer(
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider)
 {
-    public async Task<LoginCommandResponse> IssueAsync(AppUser user, string role, RefreshToken? replacing, CancellationToken cancellationToken)
+    public Task<LoginCommandResponse> IssueAsync(AppUser user, string role, CancellationToken cancellationToken) =>
+        IssueAsync(user, role, tokenService.CreateRefreshToken(), cancellationToken);
+
+    // Refresh passes the token it already recorded as the replacement of the old one.
+    public async Task<LoginCommandResponse> IssueAsync(AppUser user, string role,
+        (string Token, string TokenHash, DateTime ExpiresAt) refreshToken, CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow().UtcDateTime;
         var accessToken = tokenService.CreateAccessToken(user, role);
-        var refreshToken = tokenService.CreateRefreshToken();
 
-        // Revoking the old token and storing the new one are saved together.
-        replacing?.Revoke(now, refreshToken.TokenHash);
         await refreshTokens.AddAsync(RefreshToken.Issue(user.Id, refreshToken.TokenHash, refreshToken.ExpiresAt, now), cancellationToken);
         await unitOfWork.SaveAsync(cancellationToken);
 
@@ -34,10 +36,10 @@ public sealed class AuthTokenIssuer(
         };
     }
 
-    public async Task<UserProfileResponse> GetProfileAsync(AppUser user, string role, CancellationToken cancellationToken)
+    private async Task<UserProfileResponse> GetProfileAsync(AppUser user, string role, CancellationToken cancellationToken)
     {
         var customer = user.CustomerId is { } customerId
-            ? await unitOfWork.GetReadRepository<Customer>().GetByIdAsync(customerId, tracking: false, cancellationToken)
+            ? await unitOfWork.GetReadRepository<Customer>().GetByIdAsync(customerId, cancellationToken: cancellationToken)
             : null;
         return new UserProfileResponse(user.Id, user.Email!, role, user.CustomerId, customer?.FullName);
     }

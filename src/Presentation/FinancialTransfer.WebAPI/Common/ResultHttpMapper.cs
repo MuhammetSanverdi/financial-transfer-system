@@ -31,8 +31,7 @@ public static class ResultHttpMapper
         }
 
         // Failures may carry data (e.g. the existing transaction on a conflict)
-        var data = result.GetType().GetProperty(nameof(IDataResult<object>.Data))?.GetValue(result);
-        if (data is not null)
+        if (result is IDataResult<object> { Data: { } data })
         {
             problem.Extensions["data"] = data;
         }

@@ -20,7 +20,7 @@ public sealed class LoginCommandHandler(IIdentityService identityService, AuthTo
             return new ErrorDataResult<LoginCommandResponse>(ErrorType.Unauthorized, ResponseMessages.InvalidCredentials);
         }
 
-        var response = await tokenIssuer.IssueAsync(userWithRole.User, userWithRole.Role, null, cancellationToken);
+        var response = await tokenIssuer.IssueAsync(userWithRole.User, userWithRole.Role, cancellationToken);
         return new SuccessDataResult<LoginCommandResponse>(response);
     }
 }

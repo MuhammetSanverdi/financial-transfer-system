@@ -33,7 +33,7 @@ public static class ServiceRegistration
     private static void AddIdentityRules(this IServiceCollection services) =>
         services.Configure<IdentityOptions>(options =>
         {
-            options.Password.RequiredLength = 8;
+            options.Password.RequiredLength = PasswordRules.MinLength;
             options.Password.RequireUppercase = true;
             options.Password.RequireLowercase = true;
             options.Password.RequireDigit = true;

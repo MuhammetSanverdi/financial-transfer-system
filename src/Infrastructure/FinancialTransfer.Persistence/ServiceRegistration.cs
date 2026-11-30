@@ -3,7 +3,6 @@ using FinancialTransfer.Application.UnitOfWorks;
 using FinancialTransfer.Domain.Concrete.Identity;
 using FinancialTransfer.Persistence.Context;
 using FinancialTransfer.Persistence.Repositories;
-using FinancialTransfer.Persistence.Repositories.Generic;
 using FinancialTransfer.Persistence.Seeding;
 using FinancialTransfer.Persistence.UnitOfWorks;
 using Microsoft.EntityFrameworkCore;
@@ -24,8 +23,6 @@ public static class ServiceRegistration
                 ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' is missing."))
             .UseSnakeCaseNamingConvention());
 
-        services.AddScoped(typeof(IReadRepository<>), typeof(ReadRepository<>));
-        services.AddScoped(typeof(IWriteRepository<>), typeof(WriteRepository<>));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 

@@ -13,7 +13,17 @@ public sealed class RefreshTokenRepository(FinancialTransferDbContext context) :
     }
 
     public Task<RefreshToken?> GetByHashAsync(string tokenHash, CancellationToken cancellationToken) =>
-        context.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
+        context.RefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
+
+    public async Task<bool> TryRevokeAsync(Guid id, string? replacedByTokenHash, DateTime now, CancellationToken cancellationToken)
+    {
+        var rows = await context.RefreshTokens
+            .Where(t => t.Id == id && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(t => t.RevokedAt, now)
+                .SetProperty(t => t.ReplacedByTokenHash, replacedByTokenHash), cancellationToken);
+        return rows == 1;
+    }
 
     public Task RevokeAllForUserAsync(Guid userId, DateTime now, CancellationToken cancellationToken) =>
         context.RefreshTokens

@@ -3,11 +3,12 @@ using FinancialTransfer.Application.Constants;
 using FinancialTransfer.Application.Results;
 using FinancialTransfer.Domain.Concrete.Identity;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 
 namespace FinancialTransfer.Infrastructure.Identity;
 
 // UserManager has no CancellationToken overloads; the token is checked before each call instead.
-public sealed class IdentityService(UserManager<AppUser> userManager) : IIdentityService
+public sealed class IdentityService(UserManager<AppUser> userManager, ILogger<IdentityService> logger) : IIdentityService
 {
     public async Task<IDataResult<Guid>> CreateUserAsync(string email, string password, string role, bool mustChangePassword,
         CancellationToken cancellationToken)
@@ -49,12 +50,23 @@ public sealed class IdentityService(UserManager<AppUser> userManager) : IIdentit
 
         if (!await userManager.CheckPasswordAsync(user, password))
         {
-            // Locks the account after Lockout.MaxFailedAccessAttempts failures.
-            await userManager.AccessFailedAsync(user);
+            // Locks the account after Lockout.MaxFailedAccessAttempts failures; the login fails either way.
+            var counted = await userManager.AccessFailedAsync(user);
+            if (!counted.Succeeded)
+            {
+                LogFailure(nameof(userManager.AccessFailedAsync), user.Id, counted);
+            }
+
             return null;
         }
 
-        await userManager.ResetAccessFailedCountAsync(user);
+        // The password was correct, so a failed counter reset does not block the login.
+        var reset = await userManager.ResetAccessFailedCountAsync(user);
+        if (!reset.Succeeded)
+        {
+            LogFailure(nameof(userManager.ResetAccessFailedCountAsync), user.Id, reset);
+        }
+
         return user;
     }
 
@@ -76,8 +88,9 @@ public sealed class IdentityService(UserManager<AppUser> userManager) : IIdentit
                 : new ErrorResult(ErrorType.Validation, ResponseMessages.ValidationFailed, ToErrors("newPassword", changed));
         }
 
+        // Throwing rolls back the password change too: Identity shares the command's DbContext transaction.
         user.MustChangePassword = false;
-        await userManager.UpdateAsync(user);
+        EnsureSucceeded(await userManager.UpdateAsync(user), nameof(userManager.UpdateAsync), user.Id);
         return new SuccessResult();
     }
 
@@ -101,8 +114,20 @@ public sealed class IdentityService(UserManager<AppUser> userManager) : IIdentit
         var user = await userManager.FindByIdAsync(userId.ToString())
             ?? throw new InvalidOperationException($"User {userId} not found.");
         user.CustomerId = customerId;
-        await userManager.UpdateAsync(user);
+        EnsureSucceeded(await userManager.UpdateAsync(user), nameof(userManager.UpdateAsync), user.Id);
     }
+
+    private void EnsureSucceeded(IdentityResult result, string operation, Guid userId)
+    {
+        if (result.Succeeded) return;
+
+        LogFailure(operation, userId, result);
+        throw new InvalidOperationException($"{operation} failed for user {userId}.");
+    }
+
+    private void LogFailure(string operation, Guid userId, IdentityResult result) =>
+        logger.LogError("{Operation} failed for user {UserId}: {Errors}",
+            operation, userId, string.Join("; ", result.Errors.Select(e => e.Code)));
 
     private static Dictionary<string, string[]> ToErrors(string field, IdentityResult result) =>
         new() { [field] = result.Errors.Select(e => e.Description).ToArray() };

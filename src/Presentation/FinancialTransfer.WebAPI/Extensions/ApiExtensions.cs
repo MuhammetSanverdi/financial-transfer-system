@@ -2,7 +2,6 @@ using System.Text.Json.Serialization;
 using FinancialTransfer.WebAPI.Common;
 using FinancialTransfer.WebAPI.ExceptionHandlers;
 using FinancialTransfer.WebAPI.Filters;
-using Microsoft.AspNetCore.Http.Json;
 
 namespace FinancialTransfer.WebAPI.Extensions;
 
@@ -14,7 +13,6 @@ public static class ApiExtensions
     {
         services.AddControllers(options => options.Filters.Add<PasswordChangeRequiredFilter>())
             .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-        services.Configure<JsonOptions>(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
         services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
         {

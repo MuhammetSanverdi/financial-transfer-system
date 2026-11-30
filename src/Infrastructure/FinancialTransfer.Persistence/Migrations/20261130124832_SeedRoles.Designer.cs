@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace FinancialTransfer.Persistence.Migrations
 {
     [DbContext(typeof(FinancialTransferDbContext))]
-    [Migration("20261130123516_SeedRoles")]
+    [Migration("20261130124832_SeedRoles")]
     partial class SeedRoles
     {
         /// <inheritdoc />
@@ -505,7 +505,6 @@ namespace FinancialTransfer.Persistence.Migrations
                         .HasColumnName("replaced_by_token_hash");
 
                     b.Property<DateTime?>("RevokedAt")
-                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
 

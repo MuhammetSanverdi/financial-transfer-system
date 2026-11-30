@@ -21,7 +21,7 @@ public sealed class ChangePasswordCommandHandler(
         var changed = await identityService.ChangePasswordAsync(userId, command.CurrentPassword, command.NewPassword, cancellationToken);
         if (!changed.IsSuccess)
         {
-            return ResultFactory.Failure<IDataResult<LoginCommandResponse>>(changed.ErrorType, changed.Message!, changed.Errors);
+            return new ErrorDataResult<LoginCommandResponse>(changed.ErrorType, changed.Message!, changed.Errors);
         }
 
         if (await identityService.FindWithRoleAsync(userId, cancellationToken) is not { } userWithRole)
@@ -31,7 +31,7 @@ public sealed class ChangePasswordCommandHandler(
 
         // Sessions opened with the old password end; the caller gets fresh tokens without pwd_change.
         await refreshTokens.RevokeAllForUserAsync(userId, timeProvider.GetUtcNow().UtcDateTime, cancellationToken);
-        var response = await tokenIssuer.IssueAsync(userWithRole.User, userWithRole.Role, null, cancellationToken);
+        var response = await tokenIssuer.IssueAsync(userWithRole.User, userWithRole.Role, cancellationToken);
         return new SuccessDataResult<LoginCommandResponse>(response);
     }
 }

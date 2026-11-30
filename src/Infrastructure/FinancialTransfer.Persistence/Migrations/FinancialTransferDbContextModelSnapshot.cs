@@ -502,7 +502,6 @@ namespace FinancialTransfer.Persistence.Migrations
                         .HasColumnName("replaced_by_token_hash");
 
                     b.Property<DateTime?>("RevokedAt")
-                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
 

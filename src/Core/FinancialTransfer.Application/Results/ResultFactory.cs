@@ -1,38 +1,23 @@
-using System.Collections.Concurrent;
-using System.Linq.Expressions;
-
 namespace FinancialTransfer.Application.Results;
 
+// Decorators only know TResponse; this picks the matching error result. Runs only on failures, so no caching.
 public static class ResultFactory
 {
-    private delegate IResult Creator(ErrorType errorType, string message, IReadOnlyDictionary<string, string[]>? errors);
-
-    private static readonly ConcurrentDictionary<Type, Creator> Creators = new();
-
     public static TResponse Failure<TResponse>(ErrorType errorType, string message, IReadOnlyDictionary<string, string[]>? errors = null)
-        where TResponse : IResult =>
-        (TResponse)Creators.GetOrAdd(typeof(TResponse), CreateCreator)(errorType, message, errors);
-
-    private static Creator CreateCreator(Type responseType)
+        where TResponse : IResult
     {
-        if (responseType == typeof(IResult))
+        var type = typeof(TResponse);
+        if (type == typeof(IResult))
         {
-            return (errorType, message, errors) => new ErrorResult(errorType, message, errors);
+            return (TResponse)(IResult)new ErrorResult(errorType, message, errors);
         }
 
-        if (responseType.IsGenericType && responseType.GetGenericTypeDefinition() == typeof(IDataResult<>))
+        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IDataResult<>))
         {
-            var resultType = typeof(ErrorDataResult<>).MakeGenericType(responseType.GetGenericArguments());
-            var constructor = resultType.GetConstructor([typeof(ErrorType), typeof(string), typeof(IReadOnlyDictionary<string, string[]>)])!;
-            var parameters = new[]
-            {
-                Expression.Parameter(typeof(ErrorType)),
-                Expression.Parameter(typeof(string)),
-                Expression.Parameter(typeof(IReadOnlyDictionary<string, string[]>))
-            };
-            return Expression.Lambda<Creator>(Expression.New(constructor, parameters), parameters).Compile();
+            var resultType = typeof(ErrorDataResult<>).MakeGenericType(type.GenericTypeArguments);
+            return (TResponse)Activator.CreateInstance(resultType, errorType, message, errors)!;
         }
 
-        throw new InvalidOperationException($"Cannot create a failure result for {responseType}.");
+        throw new InvalidOperationException($"Cannot create a failure result for {type}.");
     }
 }

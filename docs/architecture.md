@@ -36,6 +36,9 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   rule fails, which a generic "rollback on error" decorator would undo.
 - Result pattern (`IResult`, `IDataResult<T>`, `ErrorType`): expected failures are values, not exceptions;
   `ErrorType` maps to HTTP status codes in the API layer.
+- `ResultFactory.Failure<TResponse>` exists only for decorators, which know just `TResponse`: it returns an
+  `ErrorResult` or, via `Activator.CreateInstance`, an `ErrorDataResult<T>`. It runs only on failures, so there is
+  no caching. Handlers build their error results directly.
 - Two pagination styles: offset (`PagedResponse`) for the small, searchable customer list; keyset/cursor
   (`CursorPagedResponse`) for transaction history, where `OFFSET` gets slower page by page and shifts when new
   rows arrive.
@@ -82,7 +85,8 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
 ## Authentication & authorization
 
 - ASP.NET Core Identity (`AddIdentityCore` + EF stores) for users, roles, password hashing and lockout
-  (5 failures → 15 min). Password rules: 8+ chars, upper, lower, digit, symbol; email is unique.
+  (5 failures → 15 min). Password rules: 8+ chars, upper, lower, digit, symbol; email is unique. The minimum
+  length lives in `PasswordRules.MinLength`, shared by the validator and the Identity options.
 - Access token: JWT (HS256, 15 min) with short claims `sub`, `email`, `role`, `customer_id`, `pwd_change`.
   JwtBearer runs with `MapInboundClaims = false` and `NameClaimType = sub`, `RoleClaimType = role`, so the claim
   names are the same at issue time, in `CurrentUserService` and in `[Authorize(Roles/Policy)]`.
@@ -92,8 +96,11 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
 - Rotation: each refresh revokes the presented token (`ReplacedByTokenHash`) and issues a new one. Presenting
   a *rotated* token again (`ReplacedByTokenHash` set) is treated as theft and revokes every token of the user.
   A token revoked by logout or a password change just returns 401: it is not evidence of replay, and revoking
-  the family there would also log out the session that just changed the password. `revoked_at` is a
-  concurrency token, so two parallel refreshes of the same token cannot both succeed.
+  the family there would also log out the session that just changed the password.
+- Parallel refreshes of the same token: the revoke is an atomic conditional
+  `UPDATE ... WHERE id = @id AND revoked_at IS NULL` (`TryRevokeAsync`), a compare-and-swap. Only the request that
+  flips `revoked_at` from NULL gets new tokens; the other gets 401. Rejected: an EF concurrency token, which made
+  the Application layer catch an EF exception type.
 - Login and refresh handle their own transaction (`IHandlesOwnTransaction`): the failed-attempt counter and the
   family revocation must be committed even though the result is a failure.
 - Login failures always return the same 401 message, whether the email exists or not.
@@ -102,7 +109,10 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   routes return a normal 404. Policies `AdminOnly`, `CustomerOnly`.
 - A global MVC filter blocks tokens with `pwd_change=true` (403, `code = passwordChangeRequired`) except on
   actions marked `[AllowWhenPasswordChangeRequired]` (`me`, `change-password`, `logout`).
-- Rate limit `auth`: built-in fixed window, 10 requests/minute per client IP on login/refresh, 429 on reject.
+- Rate limit `auth`: built-in fixed window, 10 requests/minute per client IP on login/refresh/change-password,
+  429 on reject.
+- Failed `IdentityResult`s are never ignored: a failed profile update throws (the command transaction rolls the
+  password change back with it); a failed lockout-counter update is logged and the login result stays the same.
 - Roles `Admin`/`Customer` are reference data seeded with `HasData` in a migration, so they exist however the
   migrations are applied (startup, `dotnet ef database update`, bundle). The admin user needs a configured password,
   so it is created at startup by an idempotent seeder under its own flag `Seed:CreateAdmin`, independent of

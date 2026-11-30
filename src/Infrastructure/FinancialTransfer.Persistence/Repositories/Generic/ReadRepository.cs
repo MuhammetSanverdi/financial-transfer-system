@@ -63,9 +63,9 @@ public class ReadRepository<T>(FinancialTransferDbContext context) : IReadReposi
             : Table.CountAsync(predicate, cancellationToken);
     }
 
-    public async Task<T?> GetByIdAsync(Guid id, bool tracking = true, CancellationToken cancellationToken = default)
+    public async Task<T?> GetByIdAsync(Guid id, bool enableTracking = false, CancellationToken cancellationToken = default)
     {
-        if (tracking)
+        if (enableTracking)
             return await Table.FindAsync([id], cancellationToken);
 
         return await Table.AsNoTracking().FirstOrDefaultAsync(e => EF.Property<Guid>(e, "Id") == id, cancellationToken);

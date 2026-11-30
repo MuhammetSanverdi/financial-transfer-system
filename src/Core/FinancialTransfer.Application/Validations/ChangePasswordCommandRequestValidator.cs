@@ -13,7 +13,7 @@ public sealed class ChangePasswordCommandRequestValidator : AbstractValidator<Ch
 
         RuleFor(x => x.NewPassword)
             .NotEmpty().WithMessage(ValidationMessages.NewPasswordRequired)
-            .MinimumLength(8).WithMessage(ValidationMessages.NewPasswordTooShort)
+            .MinimumLength(PasswordRules.MinLength).WithMessage(ValidationMessages.NewPasswordTooShort)
             .Matches("[A-Z]").WithMessage(ValidationMessages.NewPasswordUppercase)
             .Matches("[a-z]").WithMessage(ValidationMessages.NewPasswordLowercase)
             .Matches("[0-9]").WithMessage(ValidationMessages.NewPasswordDigit)
