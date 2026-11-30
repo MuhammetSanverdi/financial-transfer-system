@@ -1,10 +1,11 @@
-// The API sends enums as strings, but the generated schema types them as numbers,
-// so the string unions live here next to their Turkish labels.
-export type Currency = 'TRY' | 'USD' | 'EUR';
-export type EntryDirection = 'Debit' | 'Credit';
-export type TransactionType = 'Deposit' | 'Withdrawal' | 'Transfer';
-export type TransactionStatus = 'Pending' | 'Completed' | 'Failed';
-export type TransactionFailureReason = 'InsufficientFunds' | 'AccountPassive' | 'CurrencyMismatch';
+import type { components } from '../api/schema';
+
+type Schemas = components['schemas'];
+export type Currency = Schemas['Currency'];
+export type EntryDirection = Schemas['EntryDirection'];
+export type TransactionType = Schemas['TransactionType'];
+export type TransactionStatus = Schemas['TransactionStatus'];
+export type TransactionFailureReason = Schemas['TransactionFailureReason'];
 
 export const transactionTypeLabels: Record<TransactionType, string> = {
   Deposit: 'Para yatırma',

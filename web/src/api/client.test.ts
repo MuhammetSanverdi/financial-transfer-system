@@ -166,6 +166,71 @@ describe('apiFetch', () => {
     expect(refreshCalls).toBe(1);
   });
 
+  it('apiFetch_EmptyBody200_ReturnsUndefinedData', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 200 }));
+    const result = await apiFetch('/api/accounts/me');
+    expect(result.data).toBeUndefined();
+  });
+
+  it('apiFetch_HtmlBody200_ThrowsApiError', async () => {
+    fetchMock.mockResolvedValueOnce(new Response('<!doctype html><html></html>', { status: 200, headers: { 'Content-Type': 'text/html' } }));
+
+    const error = (await apiFetch('/api/acounts/me').catch((e: unknown) => e)) as ApiError;
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.code).toBe('invalidResponse');
+  });
+
+  it('apiFetch_NetworkFailure_ThrowsApiErrorWithStatusZero', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const error = (await apiFetch('/api/accounts/me').catch((e: unknown) => e)) as ApiError;
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(0);
+  });
+
+  it('apiFetch_Aborted_RethrowsAbortError', async () => {
+    fetchMock.mockRejectedValueOnce(new DOMException('aborted', 'AbortError'));
+    const error = (await apiFetch('/api/accounts/me').catch((e: unknown) => e)) as DOMException;
+    expect(error.name).toBe('AbortError');
+  });
+
+  it('apiFetch_Late401WithOldToken_RetriesWithoutRefresh', async () => {
+    fetchMock.mockImplementation(async (_path: string, init: RequestInit) => {
+      if (new Headers(init.headers).get('Authorization') === 'Bearer new-token') return json({ data: 'ok' });
+      // Another request finished a refresh while this one was in flight.
+      session.setSession({ ...login, accessToken: 'new-token' });
+      return new Response(null, { status: 401 });
+    });
+
+    const result = await apiFetch<string>('/api/accounts/me');
+
+    expect(result.data).toBe('ok');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls.some((call) => call[0] === '/api/auth/refresh')).toBe(false);
+  });
+
+  it('apiFetch_401AndRefreshRateLimited_ThrowsAndKeepsSession', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 429 }));
+
+    const error = (await apiFetch('/api/accounts/me').catch((e: unknown) => e)) as ApiError;
+
+    expect(error.status).toBe(429);
+    expect(session.getAccessToken()).toBe('old-token');
+  });
+
+  it('apiFetch_Replayed422_SetsReplayedOnError', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ status: 422, title: 'x', data: {} }), {
+        status: 422,
+        headers: { 'Content-Type': 'application/problem+json', 'Idempotency-Replayed': 'true' },
+      }),
+    );
+    const error = (await apiFetch('/api/transactions/transfers', { method: 'POST' }).catch((e: unknown) => e)) as ApiError;
+    expect(error.replayed).toBe(true);
+  });
+
   it('apiFetch_ReplayHeader_SetsReplayed', async () => {
     fetchMock.mockResolvedValueOnce(json({ data: { transactionNumber: 'TX-1' } }, 201, { 'Idempotency-Replayed': 'true' }));
 

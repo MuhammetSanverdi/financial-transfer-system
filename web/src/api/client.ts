@@ -1,27 +1,38 @@
-import { toApiError } from './errors';
+import { ApiError, networkError, toApiError } from './errors';
 import { session } from './session';
 
 export type ApiRequestInit = RequestInit & { idempotencyKey?: string };
 export type ApiResult<T> = { data: T; replayed: boolean };
 
-async function send(path: string, init: ApiRequestInit): Promise<Response> {
+async function send(path: string, init: ApiRequestInit, token: string | null): Promise<Response> {
   const { idempotencyKey, ...rest } = init;
   const headers = new Headers(rest.headers);
-  const token = session.getAccessToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (idempotencyKey) headers.set('Idempotency-Key', idempotencyKey);
   if (typeof rest.body === 'string' && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  return fetch(path, { ...rest, headers, credentials: 'same-origin' });
+  try {
+    return await fetch(path, { ...rest, headers, credentials: 'same-origin' });
+  } catch (error) {
+    // Cancellation (TanStack Query aborts) must stay an AbortError.
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw networkError();
+  }
 }
 
 // One refresh-and-retry on 401; auth routes are excluded so a failed refresh cannot loop.
 async function sendWithRefresh(path: string, init: ApiRequestInit): Promise<Response> {
-  const response = await send(path, init);
+  const usedToken = session.getAccessToken();
+  const response = await send(path, init, usedToken);
   if (response.status !== 401 || path.startsWith('/api/auth/')) return response;
+
+  // Another request already refreshed while this one was in flight: just retry with the new token.
+  const latest = session.getAccessToken();
+  if (latest !== null && latest !== usedToken) return send(path, init, latest);
+
   if (!(await session.refresh())) return response;
-  return send(path, init);
+  return send(path, init, session.getAccessToken());
 }
 
 export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Promise<ApiResult<T>> {
@@ -29,9 +40,15 @@ export async function apiFetch<T>(path: string, init: ApiRequestInit = {}): Prom
   if (!response.ok) throw await toApiError(response);
 
   const replayed = response.headers.get('Idempotency-Replayed') === 'true';
-  if (response.status === 204) return { data: undefined as T, replayed };
-  const body = (await response.json()) as { data: T };
-  return { data: body.data, replayed };
+  const text = await response.text();
+  if (text === '') return { data: undefined as T, replayed };
+  try {
+    const body = JSON.parse(text) as { data: T };
+    return { data: body.data, replayed };
+  } catch {
+    // e.g. the SPA's index.html served for a mistyped /api path.
+    throw new ApiError(response.status, { title: 'Sunucudan beklenmeyen bir yanıt geldi.', code: 'invalidResponse' });
+  }
 }
 
 export async function apiDownload(path: string): Promise<Blob> {

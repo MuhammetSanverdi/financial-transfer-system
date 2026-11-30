@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from './errors';
 import { session } from './session';
 import type { components } from './schema';
 
@@ -51,6 +52,41 @@ describe('session', () => {
     expect(await session.refresh()).toBe(false);
     expect(session.getAccessToken()).toBeNull();
     expect(session.user()).toBeNull();
+  });
+
+  it.each([429, 503])('refresh_Transient%s_ThrowsAndKeepsSession', async (status) => {
+    session.setSession(login);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status })));
+
+    const error = await session.refresh().catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).status).toBe(status);
+    expect(session.getAccessToken()).toBe('token-1');
+  });
+
+  it('refresh_NetworkFailure_ThrowsAndKeepsSession', async () => {
+    session.setSession(login);
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))));
+
+    const error = (await session.refresh().catch((e: unknown) => e)) as ApiError;
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(0);
+    expect(session.getAccessToken()).toBe('token-1');
+  });
+
+  it('refresh_ClearDuringFlight_DoesNotReviveSession', async () => {
+    let resolveFetch: (response: Response) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (resolveFetch = resolve))));
+    session.setSession(login);
+
+    const pending = session.refresh();
+    session.clear();
+    resolveFetch(jsonResponse({ data: { ...login, accessToken: 'token-2' } }));
+
+    expect(await pending).toBe(false);
+    expect(session.getAccessToken()).toBeNull();
   });
 
   it('refresh_AfterSettled_StartsNewRequest', async () => {

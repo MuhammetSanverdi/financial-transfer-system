@@ -181,12 +181,12 @@ export interface paths {
                     To?: string;
                     Type?: components["schemas"]["TransactionType"];
                     Status?: components["schemas"]["TransactionStatus"];
-                    MinAmount?: number | string;
-                    MaxAmount?: number | string;
+                    MinAmount?: number;
+                    MaxAmount?: number;
                     SortBy?: components["schemas"]["HistorySortBy"];
                     SortDirection?: components["schemas"]["SortDirection"];
                     Cursor?: string;
-                    PageSize?: number | string;
+                    PageSize?: number;
                 };
                 header?: never;
                 path: {
@@ -232,12 +232,12 @@ export interface paths {
                     To?: string;
                     Type?: components["schemas"]["TransactionType"];
                     Status?: components["schemas"]["TransactionStatus"];
-                    MinAmount?: number | string;
-                    MaxAmount?: number | string;
+                    MinAmount?: number;
+                    MaxAmount?: number;
                     SortBy?: components["schemas"]["HistorySortBy"];
                     SortDirection?: components["schemas"]["SortDirection"];
                     Cursor?: string;
-                    PageSize?: number | string;
+                    PageSize?: number;
                 };
                 header?: never;
                 path: {
@@ -522,8 +522,8 @@ export interface paths {
             parameters: {
                 query?: {
                     Search?: string;
-                    Page?: number | string;
-                    PageSize?: number | string;
+                    Page?: number;
+                    PageSize?: number;
                 };
                 header?: never;
                 path?: never;
@@ -1092,12 +1092,12 @@ export interface paths {
                     To?: string;
                     Type?: components["schemas"]["TransactionType"];
                     Status?: components["schemas"]["TransactionStatus"];
-                    MinAmount?: number | string;
-                    MaxAmount?: number | string;
+                    MinAmount?: number;
+                    MaxAmount?: number;
                     SortBy?: components["schemas"]["HistorySortBy"];
                     SortDirection?: components["schemas"]["SortDirection"];
                     Cursor?: string;
-                    PageSize?: number | string;
+                    PageSize?: number;
                     customerId?: string;
                 };
                 header?: never;
@@ -1186,7 +1186,7 @@ export interface components {
             name: string;
             currency: components["schemas"]["Currency"];
             /** Format: double */
-            balance: number | string;
+            balance: number;
             status: components["schemas"]["AccountStatus"];
             /** Format: date-time */
             createdAt: string;
@@ -1201,16 +1201,17 @@ export interface components {
             /** Format: date */
             to: string;
             /** Format: double */
-            openingBalance: number | string;
+            openingBalance: number;
             /** Format: double */
-            closingBalance: number | string;
+            closingBalance: number;
             /** Format: double */
-            totalIn: number | string;
+            totalIn: number;
             /** Format: double */
-            totalOut: number | string;
+            totalOut: number;
             lines: components["schemas"]["StatementLineResponse"][];
         };
-        AccountStatus: number;
+        /** @enum {unknown} */
+        AccountStatus: "Active" | "Passive";
         BatchTransferCommandRequest: {
             /** Format: uuid */
             sourceAccountId: string;
@@ -1220,16 +1221,16 @@ export interface components {
         BatchTransferItem: {
             targetAccountNumber: string;
             /** Format: double */
-            amount: number | string;
+            amount: number;
         };
         BatchTransferResponse: {
             /** Format: uuid */
             batchId: string;
             status: components["schemas"]["TransactionStatus"];
             /** Format: int32 */
-            itemCount: number | string;
+            itemCount: number;
             /** Format: double */
-            totalAmount: number | string;
+            totalAmount: number;
             failureReason: null | string;
             transactions: components["schemas"]["TransactionResultResponse"][];
         };
@@ -1252,17 +1253,18 @@ export interface components {
             phoneNumber: string;
             initialPassword: string;
         };
-        Currency: number;
+        /** @enum {unknown} */
+        Currency: "TRY" | "USD" | "EUR";
         CurrencySummary: {
             currency: components["schemas"]["Currency"];
             /** Format: double */
-            totalIn: number | string;
+            totalIn: number;
             /** Format: double */
-            totalOut: number | string;
+            totalOut: number;
             /** Format: double */
-            internalTransferVolume: number | string;
+            internalTransferVolume: number;
             /** Format: double */
-            net: number | string;
+            net: number;
         };
         CursorPagedResponseOfTransactionHistoryItemResponse: {
             items: components["schemas"]["TransactionHistoryItemResponse"][];
@@ -1276,7 +1278,7 @@ export interface components {
             email: string;
             phoneNumber: string;
             /** Format: int32 */
-            accountCount: number | string;
+            accountCount: number;
             /** Format: date-time */
             createdAt: string;
         };
@@ -1296,19 +1298,22 @@ export interface components {
             /** Format: uuid */
             accountId: string;
             /** Format: double */
-            amount: number | string;
+            amount: number;
             description: null | string;
         };
-        EntryDirection: number;
-        ErrorType: number;
-        HistorySortBy: number;
+        /** @enum {unknown} */
+        EntryDirection: "Debit" | "Credit";
+        /** @enum {unknown} */
+        ErrorType: "None" | "Validation" | "Unauthorized" | "Forbidden" | "NotFound" | "Conflict" | "BusinessRule";
+        /** @enum {unknown} */
+        HistorySortBy: "CreatedAt" | "Amount";
         LedgerEntryResponse: {
             accountNumber: string;
             direction: components["schemas"]["EntryDirection"];
             /** Format: double */
-            amount: number | string;
+            amount: number;
             /** Format: double */
-            balanceAfter: number | string;
+            balanceAfter: number;
             /** Format: date-time */
             createdAt: string;
         };
@@ -1326,27 +1331,29 @@ export interface components {
         PagedResponseOfCustomerListItemResponse: {
             items: components["schemas"]["CustomerListItemResponse"][];
             /** Format: int32 */
-            page: number | string;
+            page: number;
             /** Format: int32 */
-            pageSize: number | string;
+            pageSize: number;
             /** Format: int32 */
-            totalCount: number | string;
+            totalCount: number;
         };
         PeriodicReportItem: {
             /** Format: date */
             periodStart: string;
             currency: components["schemas"]["Currency"];
             /** Format: double */
-            totalIn: number | string;
+            totalIn: number;
             /** Format: double */
-            totalOut: number | string;
+            totalOut: number;
             /** Format: int32 */
-            completedCount: number | string;
+            completedCount: number;
             /** Format: int32 */
-            failedCount: number | string;
+            failedCount: number;
         };
-        ReportPeriod: number;
-        SortDirection: number;
+        /** @enum {unknown} */
+        ReportPeriod: "Daily" | "Weekly" | "Monthly";
+        /** @enum {unknown} */
+        SortDirection: "Asc" | "Desc";
         StatementLineResponse: {
             /** Format: date-time */
             createdAt: string;
@@ -1354,9 +1361,9 @@ export interface components {
             type: components["schemas"]["TransactionType"];
             direction: components["schemas"]["EntryDirection"];
             /** Format: double */
-            amount: number | string;
+            amount: number;
             /** Format: double */
-            balanceAfter: number | string;
+            balanceAfter: number;
             description: null | string;
         };
         SuccessDataResultOfAccountLookupResponse: {
@@ -1504,7 +1511,7 @@ export interface components {
             type: components["schemas"]["TransactionType"];
             status: components["schemas"]["TransactionStatus"];
             /** Format: double */
-            amount: number | string;
+            amount: number;
             currency: components["schemas"]["Currency"];
             description: null | string;
             failureReason: null | components["schemas"]["TransactionFailureReason"];
@@ -1518,7 +1525,8 @@ export interface components {
             batchId: null | string;
             ledgerEntries: components["schemas"]["LedgerEntryResponse"][];
         };
-        TransactionFailureReason: number;
+        /** @enum {unknown} */
+        TransactionFailureReason: "InsufficientFunds" | "AccountPassive" | "CurrencyMismatch";
         TransactionHistoryItemResponse: {
             /** Format: uuid */
             transactionId: string;
@@ -1527,10 +1535,10 @@ export interface components {
             status: components["schemas"]["TransactionStatus"];
             direction: null | components["schemas"]["EntryDirection"];
             /** Format: double */
-            amount: number | string;
+            amount: number;
             currency: components["schemas"]["Currency"];
             /** Format: double */
-            balanceAfter: null | number | string;
+            balanceAfter: null | number;
             counterpartyAccountNumber: null | string;
             description: null | string;
             failureReason: null | components["schemas"]["TransactionFailureReason"];
@@ -1546,7 +1554,7 @@ export interface components {
             type: components["schemas"]["TransactionType"];
             status: components["schemas"]["TransactionStatus"];
             /** Format: double */
-            amount: number | string;
+            amount: number;
             currency: components["schemas"]["Currency"];
             failureReason: null | components["schemas"]["TransactionFailureReason"];
             /** Format: date-time */
@@ -1557,32 +1565,34 @@ export interface components {
         TransactionStatsResponse: {
             byType: components["schemas"]["TransactionTypeStats"][];
             /** Format: int32 */
-            totalCompleted: number | string;
+            totalCompleted: number;
             /** Format: int32 */
-            totalFailed: number | string;
+            totalFailed: number;
             /** Format: double */
-            successRate: number | string;
+            successRate: number;
         };
-        TransactionStatus: number;
-        TransactionType: number;
+        /** @enum {unknown} */
+        TransactionStatus: "Pending" | "Completed" | "Failed";
+        /** @enum {unknown} */
+        TransactionType: "Deposit" | "Withdrawal" | "Transfer";
         TransactionTypeStats: {
             type: components["schemas"]["TransactionType"];
             currency: components["schemas"]["Currency"];
             /** Format: int32 */
-            completedCount: number | string;
+            completedCount: number;
             /** Format: int32 */
-            failedCount: number | string;
+            failedCount: number;
             /** Format: double */
-            completedAmount: number | string;
+            completedAmount: number;
             /** Format: double */
-            failedAmount: number | string;
+            failedAmount: number;
         };
         TransferCommandRequest: {
             /** Format: uuid */
             sourceAccountId: string;
             targetAccountNumber: string;
             /** Format: double */
-            amount: number | string;
+            amount: number;
             description: null | string;
         };
         UpdateCustomerCommandRequest: {
@@ -1604,7 +1614,7 @@ export interface components {
             /** Format: uuid */
             accountId: string;
             /** Format: double */
-            amount: number | string;
+            amount: number;
             description: null | string;
         };
     };

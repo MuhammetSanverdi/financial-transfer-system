@@ -14,8 +14,9 @@ export class ApiError extends Error {
   errors?: Record<string, string[]>;
   data?: unknown;
   traceId?: string;
+  replayed: boolean;
 
-  constructor(status: number, problem: ProblemDetails = {}) {
+  constructor(status: number, problem: ProblemDetails = {}, replayed = false) {
     const title = problem.title ?? 'Beklenmeyen bir hata oluştu.';
     super(title);
     this.name = 'ApiError';
@@ -25,6 +26,7 @@ export class ApiError extends Error {
     this.errors = problem.errors;
     this.data = problem.data;
     this.traceId = problem.traceId;
+    this.replayed = replayed;
   }
 }
 
@@ -36,5 +38,10 @@ export async function toApiError(response: Response): Promise<ApiError> {
   } catch {
     // Non-JSON body (proxy error page, empty 401): keep the status only.
   }
-  return new ApiError(response.status, problem);
+  return new ApiError(response.status, problem, response.headers.get('Idempotency-Replayed') === 'true');
+}
+
+// fetch rejects on network failure; status 0 marks "no response".
+export function networkError(): ApiError {
+  return new ApiError(0, { title: 'Sunucuya ulaşılamadı.', code: 'network' });
 }
