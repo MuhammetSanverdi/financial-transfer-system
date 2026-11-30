@@ -65,7 +65,7 @@ public sealed class MoneyMovementProcessor(
         var initiatingAccountId = (request.SourceAccountId ?? request.TargetAccountId)
             ?? throw new ArgumentException("An account is required.", nameof(request));
 
-        // Untracked read, so the later FOR UPDATE load is not served from the change tracker. Currency never changes.
+        // Untracked read, so the later locking load is not served from the change tracker. Currency never changes.
         var initiatingAccount = await accountRepository.GetResponseAsync(initiatingAccountId, cancellationToken);
         if (initiatingAccount is null)
         {

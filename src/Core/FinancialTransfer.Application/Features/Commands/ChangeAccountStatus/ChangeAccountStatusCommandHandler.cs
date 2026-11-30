@@ -4,7 +4,6 @@ using FinancialTransfer.Application.Constants;
 using FinancialTransfer.Application.Repositories;
 using FinancialTransfer.Application.Results;
 using FinancialTransfer.Application.UnitOfWorks;
-using FinancialTransfer.Domain.Concrete;
 using FinancialTransfer.Domain.Enums;
 
 namespace FinancialTransfer.Application.Features.Commands.ChangeAccountStatus;
@@ -16,7 +15,8 @@ public sealed class ChangeAccountStatusCommandHandler(
 {
     public async Task<IDataResult<AccountResponse>> HandleAsync(ChangeAccountStatusCommandRequest command, CancellationToken cancellationToken)
     {
-        var account = await unitOfWork.GetReadRepository<Account>().GetByIdAsync(command.AccountId, enableTracking: true, cancellationToken);
+        // Row lock, like money movement: an optimistic xmin check never wins on an account with steady traffic.
+        var account = (await accounts.LockForUpdateAsync([command.AccountId], cancellationToken)).SingleOrDefault();
         if (account is null)
         {
             return new ErrorDataResult<AccountResponse>(ErrorType.NotFound, ResponseMessages.AccountNotFound);

@@ -58,7 +58,7 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   `transfer_batches` reject DELETE and allow only the `Pending → Completed/Failed` update. A bug or a manual SQL
   session cannot rewrite history.
 - `Account.Version` maps to PostgreSQL's `xmin` as an optimistic concurrency token: a safety net behind the
-  `SELECT … FOR UPDATE` lock used by money commands.
+  `SELECT … FOR NO KEY UPDATE` lock used by money commands.
 - Foreign keys are `Restrict`: financial history is never deleted by cascade.
 - Indexes follow the queries: `(account, created_at, id)` for keyset history, `(status|type, created_at)` for
   admin lists and stats, `(customer_id)` and `(last_name, first_name)` for lookups.
@@ -135,10 +135,17 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
 
 - Ownership is checked in one place (`AccountAccessGuard`): admins see every account, customers only their own.
   A foreign account returns 404, not 403, so account ids cannot be probed.
-- `LockForUpdateAsync` runs `SELECT … ORDER BY id FOR UPDATE` inside the caller's transaction (pessimistic lock for
-  money movement; ordering by id prevents deadlocks). It selects `xmin` explicitly because `*` skips system columns.
-- Updates that don't lock (e.g. an admin changing status) are protected by the `xmin` row version: a concurrent
-  change makes `SaveChanges` throw `DbUpdateConcurrencyException`, mapped to 409.
+- `LockForUpdateAsync` runs `SELECT … ORDER BY id FOR NO KEY UPDATE` inside the caller's transaction (pessimistic
+  lock for money movement; ordering by id prevents deadlocks). It selects `xmin` explicitly because `*` skips system
+  columns. `NO KEY UPDATE`, not `FOR UPDATE`: inserting a row with a foreign key to the account (the `Pending`
+  transaction) takes `FOR KEY SHARE` on it, and upgrading that to `FOR UPDATE` deadlocked under parallel load
+  (found by the concurrency tests). `NO KEY UPDATE` is what a plain balance `UPDATE` takes anyway; it still
+  excludes other movers and status changes.
+- The status change takes the same row lock, so it queues behind in-flight money movements and every later one
+  sees the new status. It used to rely on `xmin` alone, but on an account with steady traffic the deactivation then
+  always lost with 409 (found by the concurrency tests): an admin could not freeze a busy account.
+- Updates that don't lock are protected by the `xmin` row version: a concurrent change makes `SaveChanges` throw
+  `DbUpdateConcurrencyException`, mapped to 409.
 - Account numbers: generate, check unused, up to 3 tries; the unique index is the final guard. Catching a unique
   violation and retrying inside the same transaction is impossible in PostgreSQL (the transaction is aborted).
 - Account lookup (for choosing a transfer target) returns only the masked holder name, currency and active flag,
@@ -152,7 +159,7 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
 - The commands handle their own transaction (`IHandlesOwnTransaction`): a business failure (insufficient funds,
   passive account, currency mismatch) is committed as a `Failed` transaction and counted in the daily summary,
   then returned as 422 with the transaction in `data`.
-- Flow: idempotency lookup → begin transaction → insert `Pending` → `SELECT … FOR UPDATE` on the accounts (id
+- Flow: idempotency lookup → begin transaction → insert `Pending` → `SELECT … FOR NO KEY UPDATE` on the accounts (id
   order) → domain checks on the locked rows → balances, ledger entries with `BalanceAfter`, summary upserts →
   `Completed`/`Failed` → commit. Locks are held only for this short, I/O-free section.
 - Idempotency: every request needs an `Idempotency-Key` header (UUID). `(user, key)` is unique; the request is
@@ -175,3 +182,16 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   defaults 30 per 10 s), 429 as ProblemDetails. Its own keys, so it is tuned independently of the `auth` limit.
 - Rejected: optimistic concurrency only (retries under contention on hot accounts); a serializable isolation level
   (retry storms); a separate idempotency table (the unique index on the transaction row is enough).
+
+## Concurrency proof
+
+- `ConcurrencyTests` fire parallel requests through a shared `HttpClient` per user (`Task.WhenAll`) against the real PostgreSQL;
+  the test connection string allows `Maximum Pool Size=100`.
+- 50 parallel withdrawals of 100 on a 1000 balance: exactly 10 succeed, 40 fail with `InsufficientFunds`, no 5xx,
+  final balance 0 (no overdraw, no lost update).
+- 200 random transfers in both directions between 4 accounts: no 5xx (no deadlock), total money conserved, no
+  negative balance, `Completed + Failed == 200`.
+- 20 parallel deposits with one idempotency key: one transaction, one ledger entry, every response is that outcome.
+- Deposits racing a deactivation: every 201 has its ledger entry, every 422 is `AccountPassive`, the account ends
+  `Passive`.
+- Every test checks `balance == SUM(credit) - SUM(debit)` of the account's ledger entries.

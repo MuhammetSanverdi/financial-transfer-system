@@ -14,8 +14,9 @@ public sealed class AccountRepository(FinancialTransferDbContext context) : IAcc
     {
         var ids = accountIds.ToArray();
         // xmin is a system column that SELECT * omits, but the row-version token needs it.
+        // NO KEY UPDATE: FOR UPDATE would conflict with the KEY SHARE locks that FK inserts referencing the account take.
         return await context.Accounts
-            .FromSql($"SELECT *, xmin FROM accounts WHERE id = ANY({ids}) ORDER BY id FOR UPDATE")
+            .FromSql($"SELECT *, xmin FROM accounts WHERE id = ANY({ids}) ORDER BY id FOR NO KEY UPDATE")
             .ToListAsync(cancellationToken);
     }
 
