@@ -62,3 +62,19 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
 - Integration tests run against a real PostgreSQL (Testcontainers), not the in-memory provider, because
   triggers, constraints, locking and `xmin` only exist in the real database. Rejected: Respawn — tables are
   reset with `TRUNCATE` (row triggers block `DELETE`).
+
+## API host
+
+- Controllers return `Result` objects; `ApiControllerBase` + `ResultHttpMapper` turn them into HTTP responses.
+  Failures become RFC 9457 `ProblemDetails` with a stable `code` and the `traceId`, so the client and the logs
+  can be correlated.
+- `GlobalExceptionHandler` (`IExceptionHandler`) is the only place that catches unexpected exceptions: 500 with a
+  generic message (no stack traces to clients), 400 for malformed requests, and 499 without a body when the
+  client disconnects (logged at Information — not a server error).
+- Serilog request logging sits outside the exception handler, so each request is logged once with its final status.
+- OpenAPI uses the built-in `Microsoft.AspNetCore.OpenApi` + Scalar UI. Rejected: Swashbuckle (no longer in the
+  ASP.NET Core template). The document is also generated at build time to `docs/openapi.json`.
+- Docs UI, CORS origins and auto-migration are configuration flags; production defaults are the safe ones
+  (docs off, migrations off, no connection string in the committed base `appsettings.json`).
+- Business dates use `Europe/Istanbul` through `IBusinessCalendar`; time comes from `TimeProvider`, so tests
+  can freeze the clock.

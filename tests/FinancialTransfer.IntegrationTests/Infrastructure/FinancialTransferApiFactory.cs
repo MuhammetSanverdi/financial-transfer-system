@@ -22,6 +22,7 @@ public sealed class FinancialTransferApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:FinancialTransferDb", _postgres.ConnectionString);
         builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
+        builder.UseSetting("Docs:Enabled", "true");
         builder.UseSetting("Seed:AdminEmail", "admin@test.local");
         builder.UseSetting("Seed:AdminPassword", "Admin123!");
         builder.UseSetting("RateLimiting:PermitLimit", "10000");
