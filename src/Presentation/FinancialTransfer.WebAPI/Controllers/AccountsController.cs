@@ -2,6 +2,8 @@ using FinancialTransfer.Application.Abstractions.Messaging;
 using FinancialTransfer.Application.Common;
 using FinancialTransfer.Application.Features.Commands.ChangeAccountStatus;
 using FinancialTransfer.Application.Features.Commands.CreateAccount;
+using FinancialTransfer.Application.Features.Queries.ExportAccountTransactions;
+using FinancialTransfer.Application.Features.Queries.GetAccountTransactions;
 using FinancialTransfer.Application.Features.Queries.GetAccountById;
 using FinancialTransfer.Application.Features.Queries.GetMyAccounts;
 using FinancialTransfer.Application.Features.Queries.LookupAccount;
@@ -57,6 +59,38 @@ public sealed class AccountsController : ApiControllerBase
         [FromServices] IQueryHandler<GetAccountByIdQueryRequest, IDataResult<AccountResponse>> handler,
         CancellationToken cancellationToken) =>
         ToActionResult(await handler.HandleAsync(new GetAccountByIdQueryRequest(id), cancellationToken));
+
+    /// <summary>Lists an account's transactions, failed attempts included, with keyset paging (admin: any; customer: own).</summary>
+    [HttpGet("{id:guid}/transactions")]
+    [ProducesResponseType<SuccessDataResult<CursorPagedResponse<TransactionHistoryItemResponse>>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetTransactionsAsync(
+        Guid id,
+        [FromQuery] TransactionHistoryFilter filter,
+        [FromServices] IQueryHandler<GetAccountTransactionsQueryRequest, IDataResult<CursorPagedResponse<TransactionHistoryItemResponse>>> handler,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await handler.HandleAsync(new GetAccountTransactionsQueryRequest(id, filter), cancellationToken));
+
+    /// <summary>Streams an account's matching transactions as CSV (admin: any; customer: own).</summary>
+    [HttpGet("{id:guid}/transactions/export")]
+    [Produces("text/csv")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ExportTransactionsAsync(
+        Guid id,
+        [FromQuery] TransactionHistoryFilter filter,
+        [FromServices] IQueryHandler<ExportAccountTransactionsQueryRequest, IDataResult<IAsyncEnumerable<TransactionHistoryItemResponse>>> handler,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(new ExportAccountTransactionsQueryRequest(id, filter.WithoutPaging()), cancellationToken);
+        if (!result.IsSuccess || result.Data is null)
+        {
+            return ToActionResult(result);
+        }
+
+        Response.ContentType = "text/csv; charset=utf-8";
+        Response.Headers.ContentDisposition = $"attachment; filename=\"transactions-{id}.csv\"";
+        await TransactionCsvWriter.WriteAsync(Response.Body, result.Data, cancellationToken);
+        return new EmptyResult();
+    }
 
     /// <summary>Activates or deactivates an account.</summary>
     [HttpPatch("{id:guid}/status")]

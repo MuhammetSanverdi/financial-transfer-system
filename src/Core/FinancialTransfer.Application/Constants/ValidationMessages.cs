@@ -36,4 +36,9 @@ public static class ValidationMessages
     public const string BatchSizeInvalid = "Items must contain between 1 and {0} entries.";
     public const string BatchItemRequired = "Batch item is required.";
     public const string DuplicateBatchTarget = "Each target account may appear only once in a batch.";
+    public const string DateRangeInvalid = "From must be on or before To.";
+    public const string AmountRangeInvalid = "MinAmount must be less than or equal to MaxAmount.";
+    public const string AmountNegative = "Amount filters must not be negative.";
+    public const string FilterValueInvalid = "Filter value is not supported.";
+    public const string InvalidCursor = "Cursor is invalid or does not match the requested sort.";
 }

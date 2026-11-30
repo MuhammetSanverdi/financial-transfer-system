@@ -219,3 +219,33 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
 - Deposits racing a deactivation: every 201 has its ledger entry, every 422 is `AccountPassive`, the account ends
   `Passive`.
 - Every test checks `balance == SUM(credit) - SUM(debit)` of the account's ledger entries.
+
+## History
+
+- Routes: `GET /api/accounts/{id}/transactions` (admin any, customer own; foreign account → 404 via `AccountAccessGuard`),
+  `GET /api/accounts/{id}/transactions/export` (CSV), `GET /api/transactions` (admin, optional `customerId`),
+  `GET /api/transactions/{transactionNumber}` (customer only if the source or target account is its own, else 404).
+  The read routes opt out of the `money` rate limit.
+- Filters: business-date `from`/`to`, `type`, `status`, `minAmount`/`maxAmount`, `sortBy` (`CreatedAt`/`Amount`),
+  `sortDirection`, `cursor`, `pageSize` (1..100). Failed attempts are included; `direction` and `balanceAfter` are
+  from the account's point of view (`balanceAfter` comes from the account's ledger entry, so a failed row has none).
+- A failed transfer is shown only on the sender's side (history, export, detail): it never reached the target, and showing
+  it would leak the sender's state (`InsufficientFunds`) and let anyone write rows into another account's history.
+  Failed deposits (no source) stay visible to the account owner.
+- Keyset (cursor) paging, not offset: `OFFSET n` reads and discards n rows (slower on deep pages) and shifts when new
+  transactions arrive, so rows are skipped or repeated. The cursor stores the last row's sort key and id; the next page
+  is `(key, id) > (cursor.key, cursor.id)` (mirrored for descending), served by the `(account, created_at|amount, id)`
+  indexes. The id breaks ties between equal keys (same timestamp in a batch, equal amounts). The cursor is opaque
+  base64url JSON; a malformed cursor, or one created under another sort, is a 400.
+- The account query is a `UNION ALL` of two branches, `source_account_id = id` (Debit) and `target_account_id = id`
+  (Credit), so each branch uses its own index instead of an `OR`. Each branch applies the filters, the keyset predicate,
+  the order and `LIMIT pageSize + 1`; the outer query orders and limits again. The extra row sets `hasMore`.
+  Same-account transfers are rejected, so a row cannot appear in both branches.
+- `from`/`to` are Europe/Istanbul business dates, converted with `IBusinessCalendar.StartOfDayUtc`:
+  `created_at >= start(from) AND created_at < start(to + 1)`, so a transfer at 00:30 Istanbul time belongs to that day.
+- Export streams rows straight from the database (`AsAsyncEnumerable`) into `Response.Body`: a header row, invariant
+  culture (ISO 8601 times, `F2` amounts), RFC 4180 quoting for the description, a flush every 500 rows. Memory stays
+  flat for any history size. Cursor and page size are ignored. Not handled: CSV formula injection (a description
+  starting with `=` opens as a formula in spreadsheets).
+- Rejected: offset paging (above); a single `OR` query (one index cannot serve both columns); loading the export into
+  memory or a temp file.

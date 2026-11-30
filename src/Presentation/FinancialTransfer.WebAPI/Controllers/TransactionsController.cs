@@ -4,6 +4,8 @@ using FinancialTransfer.Application.Features.Commands.BatchTransfer;
 using FinancialTransfer.Application.Features.Commands.Deposit;
 using FinancialTransfer.Application.Features.Commands.Transfer;
 using FinancialTransfer.Application.Features.Commands.Withdraw;
+using FinancialTransfer.Application.Features.Queries.GetTransactionDetail;
+using FinancialTransfer.Application.Features.Queries.GetTransactions;
 using FinancialTransfer.Application.Results;
 using FinancialTransfer.Domain.Enums;
 using FinancialTransfer.WebAPI.Common;
@@ -70,6 +72,28 @@ public sealed class TransactionsController : ApiControllerBase
         // No GET endpoint for a batch, so no Location header.
         return ToCreatedResult(result);
     }
+
+    /// <summary>Lists all transactions, optionally only those touching a customer's accounts, with keyset paging.</summary>
+    [HttpGet]
+    [Authorize(Policy = AuthPolicies.AdminOnly)]
+    [DisableRateLimiting]
+    [ProducesResponseType<SuccessDataResult<CursorPagedResponse<TransactionHistoryItemResponse>>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ListAsync(
+        [FromQuery] TransactionHistoryFilter filter,
+        [FromQuery] Guid? customerId,
+        [FromServices] IQueryHandler<GetTransactionsQueryRequest, IDataResult<CursorPagedResponse<TransactionHistoryItemResponse>>> handler,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await handler.HandleAsync(new GetTransactionsQueryRequest(filter, customerId), cancellationToken));
+
+    /// <summary>Returns a transaction with its ledger entries (admin: any; customer: own source or target).</summary>
+    [HttpGet("{transactionNumber}")]
+    [DisableRateLimiting]
+    [ProducesResponseType<SuccessDataResult<TransactionDetailResponse>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetByNumberAsync(
+        string transactionNumber,
+        [FromServices] IQueryHandler<GetTransactionDetailQueryRequest, IDataResult<TransactionDetailResponse>> handler,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await handler.HandleAsync(new GetTransactionDetailQueryRequest(transactionNumber), cancellationToken));
 
     // Completed → 201, Failed → 422 with the transaction in "data"; a replay returns the original status.
     private IActionResult ToMoneyResult(IDataResult<TransactionResultResponse> result)
