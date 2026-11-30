@@ -13,6 +13,13 @@ public static class ApiExtensions
         services.AddControllers(options => options.Filters.Add<PasswordChangeRequiredFilter>())
             .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+        // The OpenAPI generator reads these options, not the MVC ones: string enums and plain numbers in the document.
+        services.ConfigureHttpJsonOptions(o =>
+        {
+            o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+            o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+        });
+
         services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
         {
             var problem = context.ProblemDetails;
