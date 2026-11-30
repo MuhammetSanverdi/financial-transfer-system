@@ -13,6 +13,11 @@ export type AccountLookup = Schemas['AccountLookupResponse'];
 export type TransferRequest = Schemas['TransferCommandRequest'];
 export type TransactionResult = Schemas['TransactionResultResponse'];
 export type BatchTransferRequest = Schemas['BatchTransferCommandRequest'];
+export type Statement = Schemas['AccountStatementResponse'];
+export type PeriodicItem = Schemas['PeriodicReportItem'];
+export type ReportPeriod = Schemas['ReportPeriod'];
+export type TransactionStats = Schemas['TransactionStatsResponse'];
+export type CustomerListItem = Schemas['CustomerListItemResponse'];
 export type BatchTransferResult = Schemas['BatchTransferResponse'];
 
 // One place for cache keys, so mutations invalidate exactly what screens read.
@@ -39,10 +44,63 @@ export function useMyAccounts() {
   });
 }
 
-export function useSummaryReport(range: { from: string; to: string }) {
+export type ReportRange = { from: string; to: string };
+// Optional narrowing for admins; a customer is always scoped to their own data by the server.
+export type ReportScope = { accountId?: string; customerId?: string };
+
+function reportQuery(range: ReportRange, scope: ReportScope = {}, extra: Record<string, string> = {}): string {
+  const params = new URLSearchParams({ ...extra, ...range });
+  if (scope.accountId) params.set('accountId', scope.accountId);
+  else if (scope.customerId) params.set('customerId', scope.customerId);
+  return params.toString();
+}
+
+export function useSummaryReport(range: ReportRange, scope?: ReportScope) {
   return useQuery({
-    queryKey: queryKeys.reports('summary', range),
-    queryFn: ({ signal }) => get<SummaryReport>(`/api/reports/summary?${new URLSearchParams(range)}`, signal),
+    queryKey: queryKeys.reports('summary', { ...range, ...scope }),
+    queryFn: ({ signal }) => get<SummaryReport>(`/api/reports/summary?${reportQuery(range, scope)}`, signal),
+  });
+}
+
+export function useStatement(accountId: string, range: ReportRange) {
+  return useQuery({
+    queryKey: queryKeys.reports('statement', { accountId, ...range }),
+    queryFn: ({ signal }) =>
+      get<Statement>(`/api/reports/accounts/${encodeURIComponent(accountId)}/statement?${reportQuery(range)}`, signal),
+    enabled: accountId !== '',
+  });
+}
+
+export function usePeriodicReport(period: ReportPeriod, range: ReportRange, scope: ReportScope) {
+  return useQuery({
+    queryKey: queryKeys.reports('periodic', { period, ...range, ...scope }),
+    queryFn: async ({ signal }) =>
+      (await get<PeriodicItem[] | null>(`/api/reports/periodic?${reportQuery(range, scope, { period })}`, signal)) ?? [],
+  });
+}
+
+export function useTransactionStats(range: ReportRange, scope: ReportScope) {
+  return useQuery({
+    queryKey: queryKeys.reports('stats', { ...range, ...scope }),
+    queryFn: ({ signal }) => get<TransactionStats>(`/api/reports/transaction-stats?${reportQuery(range, scope)}`, signal),
+  });
+}
+
+// Admin scope picker: first page of customers matching the text.
+export function useCustomerSearch(search: string) {
+  const params = { Search: search, Page: 1, PageSize: 10 };
+  return useQuery({
+    queryKey: queryKeys.customers(params),
+    queryFn: ({ signal }) =>
+      get<{ items: CustomerListItem[] }>(`/api/customers?${new URLSearchParams({ Search: search, Page: '1', PageSize: '10' })}`, signal),
+  });
+}
+
+export function useCustomerAccounts(customerId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.customer(customerId), 'accounts'],
+    queryFn: ({ signal }) => get<Account[]>(`/api/customers/${encodeURIComponent(customerId)}/accounts`, signal),
+    enabled: customerId !== '',
   });
 }
 

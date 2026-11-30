@@ -1,4 +1,5 @@
 import type { components } from '../../api/schema';
+import { isBusinessDate } from '../../lib/dates';
 import type { TransactionStatus, TransactionType } from '../../lib/labels';
 import { parseAmount } from '../../lib/money';
 
@@ -67,13 +68,6 @@ export function narrows(filter: HistoryFilter): boolean {
   return Boolean(filter.from || filter.to || filter.type || filter.status || filter.min || filter.max);
 }
 
-// Shape and a real calendar day: "2026-13-45" does not round-trip.
-function isDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
-}
-
 export type ApiFilter = { ok: true; query: Record<string, string> } | { ok: false; errors: FilterErrors };
 
 // Validates the filter and maps it to the API's query names; an invalid filter is never sent.
@@ -81,8 +75,8 @@ export function toApiFilter(filter: HistoryFilter): ApiFilter {
   const errors: FilterErrors = {};
   const query: Record<string, string> = {};
 
-  if (filter.from && !isDate(filter.from)) errors.from = 'Geçerli bir tarih girin.';
-  if (filter.to && !isDate(filter.to)) errors.to = 'Geçerli bir tarih girin.';
+  if (filter.from && !isBusinessDate(filter.from)) errors.from = 'Geçerli bir tarih girin.';
+  if (filter.to && !isBusinessDate(filter.to)) errors.to = 'Geçerli bir tarih girin.';
   // yyyy-MM-dd strings compare like dates.
   if (!errors.from && !errors.to && filter.from && filter.to && filter.from > filter.to) {
     errors.to = 'Bitiş tarihi başlangıçtan önce olamaz.';

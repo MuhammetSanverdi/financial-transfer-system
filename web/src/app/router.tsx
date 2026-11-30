@@ -7,6 +7,7 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { AccountDetailPage } from '../features/history/AccountDetailPage';
 import { TransactionDetailPage } from '../features/history/TransactionDetailPage';
 import { OverviewPage } from '../features/overview/OverviewPage';
+import { ReportsPage } from '../features/reports/ReportsPage';
 import { TransferPage } from '../features/transfer/TransferPage';
 import { roleHome } from './nextPath';
 import { NotFound } from './NotFound';
@@ -33,7 +34,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <Home /> },
       { path: 'sifre-degistir', element: <ChangePasswordPage /> },
-      { path: 'raporlar', element: <Placeholder title="Raporlar" /> },
+      { path: 'raporlar', element: <ReportsPage /> },
       { path: 'islemler/:transactionNumber', element: <TransactionDetailPage /> },
       {
         element: <RequireAuth role="Customer" />,

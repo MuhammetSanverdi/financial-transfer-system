@@ -1,0 +1,232 @@
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.tab {
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+.tab:focus-visible,
+.segment:focus-visible,
+.clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.filters {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.dates,
+.scope {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 12px 14px;
+  align-items: start;
+  width: 100%;
+  max-width: 760px;
+}
+.dates input[type='date'] {
+  color-scheme: dark;
+}
+.clear {
+  align-self: end;
+  justify-self: start;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+}
+.segment {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.segment[aria-pressed='true'] {
+  background: var(--line-strong);
+  color: var(--ink);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--line);
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--surface);
+}
+.statLabel {
+  color: var(--muted);
+  font-size: 13px;
+}
+.statValue {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  text-align: left;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  height: 34px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.table td {
+  height: 48px;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.table tr[data-active] td {
+  background: var(--surface2);
+}
+.table th.right,
+.table td.right {
+  text-align: right;
+}
+.strong {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.strong:hover {
+  text-decoration: underline;
+}
+.sub {
+  color: var(--muted);
+  font-size: 12px;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* net flow per period, one grid column each: soft green up for a surplus, grey down for a deficit, around a zero line */
+.bars {
+  display: grid;
+  gap: 2px;
+  height: 130px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.barCell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.barHalf {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.barHalf[data-side='up'] {
+  align-items: flex-end;
+  border-bottom: 1px solid var(--muted);
+}
+.barHalf[data-side='down'] {
+  align-items: flex-start;
+}
+.bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 2px;
+  border-radius: 2px;
+  background: var(--flow-pos);
+}
+.bar[data-sign='neg'] {
+  background: #6b6e76;
+}
+.barCell[data-active] .bar {
+  opacity: 0.7;
+}
+.clip {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--ink);
+  font-size: 8px;
+  line-height: 1;
+}
+.bar[data-sign='pos'] .clip {
+  top: -9px;
+}
+.bar[data-sign='neg'] .clip {
+  bottom: -9px;
+}
+.note {
+  margin: 0;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
