@@ -1,0 +1,24 @@
+/* block so right alignment works in any cell or column */
+.money {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.inline {
+  display: inline;
+  text-align: inherit;
+}
+.money[data-tone='pos'] {
+  color: var(--pos);
+}
+.money[data-tone='muted'] {
+  color: var(--muted);
+}
+.currency {
+  margin-left: 1px;
+  color: var(--muted);
+  font-size: 0.8em;
+  font-weight: 400;
+}

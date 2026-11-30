@@ -1,0 +1,24 @@
+.pop {
+  position: fixed;
+  z-index: 100; /* above dialogs (90) */
+  top: 0;
+  left: 0;
+  max-width: calc(100vw - 16px);
+  max-height: 360px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-panel);
+  background: var(--surface2);
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    var(--shadow-float);
+  color: var(--ink);
+  animation: popIn 160ms ease-out both;
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

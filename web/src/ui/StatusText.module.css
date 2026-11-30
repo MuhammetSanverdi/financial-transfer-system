@@ -1,0 +1,11 @@
+.status {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.status[data-tone='muted'] {
+  color: var(--muted);
+}
+.status[data-tone='danger'] {
+  color: var(--danger);
+  font-weight: 600;
+}

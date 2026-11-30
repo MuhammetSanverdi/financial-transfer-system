@@ -5,10 +5,16 @@
   --ink: #eeebe3;
   --muted: #9a968c;
   --line: #20232a;
+  --line-strong: #2a2d34;
+  --edge: rgba(255, 255, 255, 0.07);
+  --scrim: rgba(11, 12, 15, 0.6);
   --accent: #e9b04a;
+  --accent-hover: #f0bd5c;
   --on-accent: #14120c;
   --pos: #86c9a1;
   --danger: #e8907f;
   --radius-panel: 10px;
   --radius-control: 8px;
+  --radius-dialog: 14px;
+  --shadow-float: 0 18px 48px -20px rgba(0, 0, 0, 0.9);
 }
