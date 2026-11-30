@@ -14,29 +14,36 @@ public sealed class GetTransactionDetailQueryHandler(ITransactionRepository tran
     public async Task<IDataResult<TransactionDetailResponse>> HandleAsync(GetTransactionDetailQueryRequest query, CancellationToken cancellationToken)
     {
         var detail = await transactions.GetDetailAsync(query.TransactionNumber, cancellationToken);
-        if (detail is null || !await CanViewAsync(detail, cancellationToken))
+        if (detail is null)
         {
-            // Not a participant → same answer as missing, so transaction numbers cannot be probed.
-            return new ErrorDataResult<TransactionDetailResponse>(ErrorType.NotFound, ResponseMessages.TransactionNotFound);
+            return NotFound();
         }
 
-        return new SuccessDataResult<TransactionDetailResponse>(detail);
-    }
-
-    // Admin sees every transaction; a customer one with an own source account, or an own target unless it is a failed transfer.
-    private async Task<bool> CanViewAsync(TransactionDetailResponse detail, CancellationToken cancellationToken)
-    {
         if (currentUser.IsAdmin)
         {
-            return true;
+            return new SuccessDataResult<TransactionDetailResponse>(detail);
         }
 
-        if (currentUser.CustomerId is not { } customerId)
+        var own = currentUser.CustomerId is { } customerId
+            ? (await accounts.GetByCustomerAsync(customerId, cancellationToken)).Select(a => a.AccountNumber).ToHashSet()
+            : [];
+        if (!CanView(detail, own))
         {
-            return false;
+            return NotFound();
         }
 
-        var own = (await accounts.GetByCustomerAsync(customerId, cancellationToken)).Select(a => a.AccountNumber).ToHashSet();
+        // Only the caller's own ledger entries, so the counterparty's balance stays private.
+        return new SuccessDataResult<TransactionDetailResponse>(
+            detail with { LedgerEntries = detail.LedgerEntries.Where(e => own.Contains(e.AccountNumber)).ToList() });
+    }
+
+    // Not a participant → same answer as missing, so transaction numbers cannot be probed.
+    private static ErrorDataResult<TransactionDetailResponse> NotFound() =>
+        new(ErrorType.NotFound, ResponseMessages.TransactionNotFound);
+
+    // A customer sees a transaction with an own source account, or an own target unless it is a failed transfer.
+    private static bool CanView(TransactionDetailResponse detail, HashSet<string> own)
+    {
         if (detail.SourceAccountNumber is { } source && own.Contains(source))
         {
             return true;

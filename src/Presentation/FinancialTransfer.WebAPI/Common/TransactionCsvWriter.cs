@@ -43,8 +43,20 @@ public static class TransactionCsvWriter
         r.FailureReason?.ToString() ?? "",
         r.CompletedAt?.ToString("O", CultureInfo.InvariantCulture) ?? "");
 
-    // RFC 4180: quote fields containing a separator, quote or line break; double inner quotes.
-    private static string Escape(string? value) =>
-        value is null ? "" :
-        value.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
+    private static string Escape(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return "";
+        }
+
+        // OWASP CSV injection: a leading ' stops spreadsheets from reading the cell as a formula.
+        if (value[0] is '=' or '+' or '-' or '@' or '\t' or '\r')
+        {
+            value = "'" + value;
+        }
+
+        // RFC 4180: quote fields containing a separator, quote or line break; double inner quotes.
+        return value.IndexOfAny([',', '"', '\r', '\n']) >= 0 ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
+    }
 }

@@ -194,28 +194,61 @@ public sealed class HistoryTests(FinancialTransferApiFactory factory) : MoneyTes
     }
 
     [Fact]
-    public async Task TransactionDetail_Transfer_ShowsBothLedgerEntries()
+    public async Task TransactionDetail_Sender_SeesOnlyOwnDebitEntry()
+    {
+        var (source, target, number) = await TransferForDetailAsync();
+
+        var detail = await GetDetailAsync(number);
+
+        detail.GetProperty("sourceAccountNumber").GetString().ShouldBe(source.Number);
+        detail.GetProperty("targetAccountNumber").GetString().ShouldBe(target.Number);
+        var entry = detail.GetProperty("ledgerEntries").EnumerateArray().ShouldHaveSingleItem();
+        entry.GetProperty("direction").GetString().ShouldBe("Debit");
+        entry.GetProperty("accountNumber").GetString().ShouldBe(source.Number);
+        entry.GetProperty("balanceAfter").GetDecimal().ShouldBe(150m);
+    }
+
+    [Fact]
+    public async Task TransactionDetail_Recipient_SeesOnlyOwnCreditEntry()
+    {
+        var (_, target, number) = await TransferForDetailAsync();
+        await SignInAsCustomerAsync("bob@test.local");
+
+        var detail = await GetDetailAsync(number);
+
+        var entry = detail.GetProperty("ledgerEntries").EnumerateArray().ShouldHaveSingleItem();
+        entry.GetProperty("direction").GetString().ShouldBe("Credit");
+        entry.GetProperty("accountNumber").GetString().ShouldBe(target.Number);
+        entry.GetProperty("balanceAfter").GetDecimal().ShouldBe(100m);
+    }
+
+    [Fact]
+    public async Task TransactionDetail_Admin_SeesBothLedgerEntries()
+    {
+        var (_, _, number) = await TransferForDetailAsync();
+        await LoginAsAdminAsync();
+
+        var detail = await GetDetailAsync(number);
+
+        detail.GetProperty("ledgerEntries").GetArrayLength().ShouldBe(2);
+    }
+
+    // Ada (250) sends 100 to Bob; the client ends signed in as Ada.
+    private async Task<(TestAccount Source, TestAccount Target, string Number)> TransferForDetailAsync()
     {
         var source = await CreateCustomerWithAccountAsync("ada@test.local", "12345678901");
         var target = await CreateCustomerWithAccountAsync("bob@test.local", "10987654321");
         await FundAsync(source.Id, 250m);
         await SignInAsCustomerAsync("ada@test.local");
-        var number = (await ReadDataAsync(await TransferAsync(source.Id, target.Number, 100m))).GetProperty("transactionNumber").GetString();
+        var number = (await ReadDataAsync(await TransferAsync(source.Id, target.Number, 100m))).GetProperty("transactionNumber").GetString()!;
+        return (source, target, number);
+    }
 
+    private async Task<JsonElement> GetDetailAsync(string number)
+    {
         var response = await Client.GetAsync($"/api/transactions/{number}", CancellationToken);
-
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var detail = await ReadDataAsync(response);
-        detail.GetProperty("sourceAccountNumber").GetString().ShouldBe(source.Number);
-        detail.GetProperty("targetAccountNumber").GetString().ShouldBe(target.Number);
-        var entries = detail.GetProperty("ledgerEntries").EnumerateArray().ToList();
-        entries.Count.ShouldBe(2);
-        var debit = entries.Single(e => e.GetProperty("direction").GetString() == "Debit");
-        debit.GetProperty("accountNumber").GetString().ShouldBe(source.Number);
-        debit.GetProperty("balanceAfter").GetDecimal().ShouldBe(150m);
-        var credit = entries.Single(e => e.GetProperty("direction").GetString() == "Credit");
-        credit.GetProperty("accountNumber").GetString().ShouldBe(target.Number);
-        credit.GetProperty("balanceAfter").GetDecimal().ShouldBe(100m);
+        return await ReadDataAsync(response);
     }
 
     [Fact]
