@@ -1,0 +1,6 @@
+.loading {
+  display: grid;
+  place-items: center;
+  padding: 40px 16px;
+  color: var(--muted);
+}

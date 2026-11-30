@@ -2,6 +2,7 @@ import type { components } from '../api/schema';
 
 type Schemas = components['schemas'];
 export type Currency = Schemas['Currency'];
+export type AccountStatus = Schemas['AccountStatus'];
 export type EntryDirection = Schemas['EntryDirection'];
 export type TransactionType = Schemas['TransactionType'];
 export type TransactionStatus = Schemas['TransactionStatus'];
@@ -19,6 +20,12 @@ export const transactionStatusLabels: Record<TransactionStatus, string> = {
   Failed: 'Gerçekleşmedi',
 };
 
+// Title of a transfer row seen from the account's side.
+export const transferDirectionLabels: Record<EntryDirection, string> = {
+  Debit: 'Giden transfer',
+  Credit: 'Gelen transfer',
+};
+
 export const failureReasonLabels: Record<TransactionFailureReason, string> = {
   InsufficientFunds: 'yetersiz bakiye',
   AccountPassive: 'hesap pasif',
@@ -29,4 +36,9 @@ export const currencyLabels: Record<Currency, string> = {
   TRY: '₺',
   USD: 'USD',
   EUR: 'EUR',
+};
+
+export const accountStatusLabels: Record<AccountStatus, string> = {
+  Active: 'Aktif',
+  Passive: 'Pasif',
 };

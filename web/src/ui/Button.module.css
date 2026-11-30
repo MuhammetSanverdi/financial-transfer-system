@@ -49,6 +49,13 @@
   place-items: center;
 }
 
+.link {
+  text-decoration: none;
+}
+.link.primary:hover {
+  color: var(--on-accent);
+}
+
 .primary {
   background: var(--accent);
   border-color: var(--accent);

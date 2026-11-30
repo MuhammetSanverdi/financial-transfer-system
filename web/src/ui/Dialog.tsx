@@ -13,8 +13,8 @@ type Props = {
   children?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
-  // Which button gets focus on open; "cancel" for anything that is hard to undo.
-  initialFocus?: 'cancel' | 'confirm';
+  // What gets focus on open: "cancel" for anything hard to undo, "content" for the first field of a form.
+  initialFocus?: 'cancel' | 'confirm' | 'content';
   // "alertdialog" for confirmations of money or destructive actions.
   role?: 'dialog' | 'alertdialog';
   variant?: 'primary' | 'danger';
@@ -46,12 +46,16 @@ function ModalDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
   const requestClose = useEffectEvent(() => {
     if (!busy) onClose();
   });
-  const focusInitial = useEffectEvent(() => (initialFocus === 'confirm' ? confirmRef : cancelRef).current?.focus());
+  const focusInitial = useEffectEvent(() => {
+    const first = initialFocus === 'content' ? contentRef.current?.querySelector<HTMLElement>(FOCUSABLE) : null;
+    (first ?? (initialFocus === 'confirm' ? confirmRef : cancelRef).current)?.focus();
+  });
 
   // Scroll lock, inert background, initial focus and focus restore.
   useEffect(() => {
@@ -129,7 +133,11 @@ function ModalDialog({
             {description}
           </p>
         ) : null}
-        {children ? <div className={styles.content}>{children}</div> : null}
+        {children ? (
+          <div ref={contentRef} className={styles.content}>
+            {children}
+          </div>
+        ) : null}
         <div className={styles.actions}>
           <Button ref={cancelRef} size="lg" className={styles.cancel} disabled={busy} onClick={onClose}>
             {cancelLabel}

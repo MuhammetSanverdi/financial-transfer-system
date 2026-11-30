@@ -1,7 +1,9 @@
 import { flushSync } from 'react-dom';
 import { Navigate, RouterProvider, type DataRouter, type RouteObject } from 'react-router';
+import { AccountsPage } from '../features/accounts/AccountsPage';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
+import { OverviewPage } from '../features/overview/OverviewPage';
 import { roleHome } from './nextPath';
 import { NotFound } from './NotFound';
 import { Placeholder } from './Placeholder';
@@ -13,7 +15,7 @@ import { useSession } from './useSession';
 function Home() {
   const { user } = useSession();
   if (user?.role === 'Admin') return <Navigate to={roleHome('Admin')} replace />;
-  return <Placeholder title="Özet" />;
+  return <OverviewPage />;
 }
 
 export const routes: RouteObject[] = [
@@ -32,7 +34,7 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth role="Customer" />,
         children: [
-          { path: 'hesaplar', element: <Placeholder title="Hesaplarım" /> },
+          { path: 'hesaplar', element: <AccountsPage /> },
           { path: 'hesaplar/:id', element: <Placeholder title="Hesap detayı" /> },
           { path: 'transfer', element: <Placeholder title="Transfer" /> },
           { path: 'toplu-transfer', element: <Placeholder title="Toplu transfer" /> },

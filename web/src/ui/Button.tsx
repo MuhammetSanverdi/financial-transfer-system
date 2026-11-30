@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { Link, type LinkProps } from 'react-router';
 import { Spinner } from './Spinner';
 import styles from './Button.module.css';
 
@@ -31,5 +32,17 @@ export function Button({
         </span>
       ) : null}
     </button>
+  );
+}
+
+type LinkButtonProps = LinkProps & { variant?: 'primary' | 'secondary'; size?: 'md' | 'lg' };
+
+/** Navigation that looks like a button, e.g. the page's primary "Para gönder". */
+export function ButtonLink({ variant = 'secondary', size = 'md', className, children, ...rest }: LinkButtonProps) {
+  const cls = [styles.button, styles.link, styles[variant], size === 'lg' ? styles.lg : '', className ?? ''].filter(Boolean).join(' ');
+  return (
+    <Link {...rest} className={cls}>
+      <span className={styles.label}>{children}</span>
+    </Link>
   );
 }

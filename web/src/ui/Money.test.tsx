@@ -28,6 +28,15 @@ describe('Money', () => {
   });
 });
 
+describe('Money ink', () => {
+  it('Money_InkCredit_KeepsPlusWithoutGreen', () => {
+    render(<Money amount={6420} currency="TRY" direction="Credit" ink />);
+    const value = screen.getByText('+6.420,00', { exact: false });
+    expect(value).toHaveTextContent('+6.420,00 ₺');
+    expect(value).toHaveAttribute('data-tone', 'ink');
+  });
+});
+
 describe('Money negative', () => {
   it('Money_NegativeWithoutDirection_UsesMinusSign', () => {
     render(<Money amount={-12.5} currency="TRY" />);

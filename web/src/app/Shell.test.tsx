@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../api/session';
-import { renderApp, signIn } from '../test/auth';
+import { json, renderApp, signIn } from '../test/auth';
 
 describe('Shell', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
@@ -52,7 +52,10 @@ describe('Shell', () => {
 
   it('Shell_Logout_ClearsSessionAndGoesToLogin', async () => {
     const user = userEvent.setup();
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    // The accounts page loads its list first; only the logout call matters here.
+    fetchMock.mockImplementation(async (path: string) =>
+      path === '/api/auth/logout' ? new Response(null, { status: 204 }) : json({ data: [] }),
+    );
     signIn('Customer');
     const router = renderApp('/hesaplar');
 
@@ -62,7 +65,7 @@ describe('Shell', () => {
     expect(router.state.location.pathname).toBe('/giris');
     expect(router.state.location.search).toBe('');
     expect(session.getAccessToken()).toBeNull();
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/auth/logout');
+    expect(fetchMock.mock.calls.map((c) => c[0])).toContain('/api/auth/logout');
   });
 
   it('Shell_LogoutNetworkError_StillClearsLocally', async () => {

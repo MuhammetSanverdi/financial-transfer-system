@@ -1,0 +1,78 @@
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { useMyAccounts } from '../../api/queries';
+import { accountStatusLabels } from '../../lib/labels';
+import { Button } from '../../ui/Button';
+import { Money } from '../../ui/Money';
+import { Panel } from '../../ui/Panel';
+import { LoadError, Loading, NoAccounts } from './states';
+import { AccountNumber } from './AccountNumber';
+import { OpenAccountDialog } from './OpenAccountDialog';
+import page from '../../app/Page.module.css';
+import styles from './AccountsPage.module.css';
+
+export function AccountsPage() {
+  const accounts = useMyAccounts();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const list = accounts.data ?? [];
+  const openDialog = () => setDialogOpen(true);
+
+  let body;
+  if (accounts.isPending) body = <Loading />;
+  else if (accounts.isError) body = <LoadError error={accounts.error} onRetry={() => accounts.refetch()} />;
+  else if (list.length === 0) body = <NoAccounts onOpen={openDialog} />;
+  else
+    body = (
+      <div className={styles.scroll}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th scope="col">Hesap</th>
+              <th scope="col">Para birimi</th>
+              <th scope="col">Durum</th>
+              <th scope="col" className={styles.right}>
+                Bakiye
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map((a) => (
+              <tr key={a.id}>
+                <td>
+                  <Link to={`/hesaplar/${a.id}`} className={styles.name}>
+                    {a.name}
+                  </Link>
+                  <div>
+                    <AccountNumber accountNumber={a.accountNumber} accountName={a.name} />
+                  </div>
+                </td>
+                <td className={styles.muted}>{a.currency}</td>
+                <td className={styles.muted}>{accountStatusLabels[a.status]}</td>
+                <td className={styles.right}>
+                  <Money amount={a.balance} currency={a.currency} className={styles.balance} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+
+  return (
+    <div className={page.page}>
+      <div className={`${page.head} ${styles.head}`}>
+        <div>
+          <h1 className={page.title}>Hesaplarım</h1>
+          {accounts.isSuccess ? <p className={`${page.sub} num`}>{list.length} hesap</p> : null}
+        </div>
+        {list.length > 0 ? (
+          <Button variant="primary" onClick={openDialog}>
+            Hesap aç
+          </Button>
+        ) : null}
+      </div>
+      <Panel padded={false}>{body}</Panel>
+      <OpenAccountDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+    </div>
+  );
+}

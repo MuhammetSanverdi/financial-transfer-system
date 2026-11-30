@@ -2,6 +2,7 @@ const timeZone = 'Europe/Istanbul';
 
 const dayFormat = new Intl.DateTimeFormat('tr-TR', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric' });
 const timeFormat = new Intl.DateTimeFormat('tr-TR', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const monthFormat = new Intl.DateTimeFormat('tr-TR', { timeZone, month: 'long', year: 'numeric' });
 const isoDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
 
 export function formatDay(iso: string): string {
@@ -17,4 +18,18 @@ export function formatDateTime(iso: string): string {
 export function toBusinessDate(d: Date): string {
   const parts = Object.fromEntries(isoDayFormat.formatToParts(d).map((p) => [p.type, p.value]));
   return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+// "Aralık 2026" for the Istanbul month of the date.
+export function formatMonthYear(d: Date): string {
+  return monthFormat.format(d);
+}
+
+// The last `days` Istanbul days including today, as business dates.
+export function lastDays(d: Date, days: number): { from: string; to: string } {
+  const to = toBusinessDate(d);
+  const [y, m, day] = to.split('-').map(Number);
+  // Plain calendar arithmetic on the Istanbul date; UTC avoids DST shifts.
+  const from = new Date(Date.UTC(y, m - 1, day - (days - 1))).toISOString().slice(0, 10);
+  return { from, to };
 }
