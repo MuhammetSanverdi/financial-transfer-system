@@ -8,7 +8,8 @@ public sealed class GetCustomersQueryRequestValidator : AbstractValidator<GetCus
 {
     public GetCustomersQueryRequestValidator()
     {
-        RuleFor(x => x.Page).GreaterThanOrEqualTo(1).WithMessage(ValidationMessages.PageInvalid);
+        // Upper bound keeps the OFFSET from overflowing int.
+        RuleFor(x => x.Page).InclusiveBetween(1, 1_000_000).WithMessage(ValidationMessages.PageInvalid);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 100).WithMessage(ValidationMessages.PageSizeInvalid);
         RuleFor(x => x.Search).MaximumLength(100).WithMessage(ValidationMessages.SearchTooLong);
     }

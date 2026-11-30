@@ -6,7 +6,6 @@ using FinancialTransfer.Domain.Concrete;
 using FinancialTransfer.Domain.Enums;
 using FinancialTransfer.IntegrationTests.Infrastructure;
 using FinancialTransfer.IntegrationTests.Transactions;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace FinancialTransfer.IntegrationTests.Reports;
@@ -239,41 +238,6 @@ public sealed class ReportTests(FinancialTransferApiFactory factory) : MoneyTest
     {
         (await Client.GetAsync($"/api/reports/summary?{Range}", CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
-
-    [Fact]
-    public async Task Reports_RepeatedRequest_IsCachedPerUserAndNeverSharedAcrossUsers()
-    {
-        var ada = await CreateCustomerWithAccountAsync("ada@test.local", "12345678901");
-        await CreateCustomerWithAccountAsync("bob@test.local", "10987654321");
-        await FundAsync(ada.Id, 1000m);
-        await using var cachedFactory = Factory.WithWebHostBuilder(b => b.UseSetting("Reporting:CacheSeconds", "60"));
-        var url = $"/api/reports/summary?{Range}";
-
-        await SignInAsCustomerAsync("ada@test.local");
-        using var adaClient = NewClient(cachedFactory);
-        (await GetTotalInAsync(adaClient, url)).ShouldBe(1000m);
-
-        await LoginAsAdminAsync();
-        (await DepositAsync(ada.Id, 500m)).StatusCode.ShouldBe(HttpStatusCode.Created);
-        await LoginAsCustomerAsync("ada@test.local");
-        (await GetTotalInAsync(adaClient, url)).ShouldBe(1000m);
-
-        // Same URL, other user: must be bob's own (empty) report, not ada's cached one.
-        await SignInAsCustomerAsync("bob@test.local");
-        using var bobClient = NewClient(cachedFactory);
-        var bob = (await ReadDataAsync(await bobClient.GetAsync(url, CancellationToken))).GetProperty("currencies");
-        bob.GetArrayLength().ShouldBe(0);
-    }
-
-    private HttpClient NewClient(WebApplicationFactory<Program> host)
-    {
-        var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
-        client.DefaultRequestHeaders.Authorization = Client.DefaultRequestHeaders.Authorization;
-        return client;
-    }
-
-    private static async Task<decimal> GetTotalInAsync(HttpClient client, string url) =>
-        (await ReadDataAsync(await client.GetAsync(url, CancellationToken))).GetProperty("currencies").EnumerateArray().Single().GetProperty("totalIn").GetDecimal();
 
     private async Task<JsonElement> GetDataAsync(string url)
     {

@@ -85,5 +85,5 @@ that under maximum contention there are no deadlocks, no 5xx, no lost updates an
 PostgreSQL's default `max_connections` (100). Results: 178 RPS, p95 3.6 s, max 15 s; and when one extra client
 (a `psql` session) was connected, 75 % of the requests failed with `53300: sorry, too many clients already` (500).
 The compose connection string now sets `Maximum Pool Size=50`, which leaves room for other clients (migrations, admin
-sessions, a second API instance) and, with fewer connections fighting over the same rows, raised throughput to 278 RPS
-and cut p95 to 1.42 s.
+sessions, a second API instance). The next run measured 278 RPS and p95 1.42 s, consistent with fewer connections
+fighting over the same rows.

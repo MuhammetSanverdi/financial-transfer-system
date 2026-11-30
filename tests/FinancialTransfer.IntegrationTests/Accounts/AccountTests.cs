@@ -179,7 +179,7 @@ public sealed class AccountTests(FinancialTransferApiFactory factory) : Integrat
     }
 
     [Fact]
-    public async Task LockForUpdate_InsideTransaction_ReturnsRowsOrderedById()
+    public async Task LockAccounts_InsideTransaction_ReturnsRowsOrderedById()
     {
         var customerId = await CreateCustomerAsync("ada@test.local", "12345678901");
         var ids = new List<Guid>();
@@ -194,7 +194,7 @@ public sealed class AccountTests(FinancialTransferApiFactory factory) : Integrat
         var accounts = scope.ServiceProvider.GetRequiredService<IAccountRepository>();
         await using var transaction = await unitOfWork.BeginTransactionAsync(CancellationToken);
 
-        var locked = await accounts.LockForUpdateAsync(ids, CancellationToken);
+        var locked = await accounts.LockAccountsAsync(ids, CancellationToken);
         locked.Select(a => a.Id).ShouldBe(ids.Order());
 
         locked[0].Credit(25m, DateTime.UtcNow);

@@ -53,7 +53,6 @@ app.UseCors(ApiExtensions.CorsPolicyName);
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();
-app.UseOutputCache();
 app.MapApiDocumentation();
 app.MapHealthChecks("/health");
 

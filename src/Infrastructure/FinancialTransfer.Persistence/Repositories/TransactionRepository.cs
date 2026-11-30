@@ -23,9 +23,6 @@ public sealed class TransactionRepository(FinancialTransferDbContext context) : 
         await context.FinancialTransactions.AddAsync(transaction, cancellationToken);
     }
 
-    public Task AddRangeAsync(IEnumerable<FinancialTransaction> transactions, CancellationToken cancellationToken) =>
-        context.FinancialTransactions.AddRangeAsync(transactions, cancellationToken);
-
     public Task AddLedgerEntriesAsync(IEnumerable<LedgerEntry> entries, CancellationToken cancellationToken) =>
         context.LedgerEntries.AddRangeAsync(entries, cancellationToken);
 

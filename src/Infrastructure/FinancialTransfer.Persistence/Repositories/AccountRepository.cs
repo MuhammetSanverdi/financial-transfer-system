@@ -10,7 +10,7 @@ namespace FinancialTransfer.Persistence.Repositories;
 
 public sealed class AccountRepository(FinancialTransferDbContext context) : IAccountRepository
 {
-    public async Task<IReadOnlyList<Account>> LockForUpdateAsync(IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<Account>> LockAccountsAsync(IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken)
     {
         var ids = accountIds.ToArray();
         // xmin is a system column that SELECT * omits, but the row-version token needs it.

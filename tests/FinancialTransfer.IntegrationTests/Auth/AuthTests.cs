@@ -226,7 +226,7 @@ public sealed class AuthTests : IntegrationTestBase
     [Fact]
     public async Task Login_OverRateLimit_Returns429()
     {
-        await using var limited = Factory.WithWebHostBuilder(b => b.UseSetting("RateLimiting:PermitLimit", "2"));
+        await using var limited = Factory.WithWebHostBuilder(b => b.UseSetting("RateLimiting:Auth:PermitLimit", "2"));
         using var client = limited.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
 
         HttpResponseMessage? last = null;

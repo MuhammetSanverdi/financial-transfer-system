@@ -65,7 +65,7 @@ ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/Presentation/Financi
 ```
 
 `appsettings.Development.json` points to `localhost:5432`, applies migrations, enables the docs and creates the admin
-user. The API listens on http://localhost:5000. Add `--Seed:DemoData=true` for the demo customers; for another database
+user. The API listens on http://localhost:5000. Add the demo customers with `dotnet run --project src/Presentation/FinancialTransfer.WebAPI -- --Seed:DemoData=true`; for another database
 port, set `ConnectionStrings__FinancialTransferDb`.
 
 ## Tests
@@ -74,7 +74,7 @@ port, set `ConnectionStrings__FinancialTransferDb`.
 dotnet test --solution FinancialTransfer.slnx
 ```
 
-284 tests: unit tests (domain rules, validators, handlers, decorators) and integration tests that run the API with
+297 tests: unit tests (domain rules, validators, handlers, decorators) and integration tests that run the API with
 `WebApplicationFactory` against a real PostgreSQL started by Testcontainers, so **Docker must be running**. The
 integration tests include the concurrency proofs (parallel withdrawals, cross transfers, idempotent retries, a
 deactivation racing deposits).

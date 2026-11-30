@@ -1,4 +1,3 @@
-using System.Data.Common;
 using FinancialTransfer.Application.Abstractions;
 using FinancialTransfer.Application.Common;
 using FinancialTransfer.Application.Constants;
@@ -24,7 +23,6 @@ public sealed class MoneyMovementProcessor(
     TimeProvider timeProvider,
     ILogger<MoneyMovementProcessor> logger)
 {
-    private const string UniqueViolation = "23505";
     private const string IdempotencyIndex = "ux_financial_transactions_user_idempotency_key";
     private const string BatchIdempotencyIndex = "ux_transfer_batches_user_idempotency_key";
 
@@ -88,7 +86,7 @@ public sealed class MoneyMovementProcessor(
             {
                 await unitOfWork.SaveAsync(cancellationToken);
             }
-            catch (DbUpdateException exception) when (IsUniqueViolation(exception, IdempotencyIndex))
+            catch (DbUpdateException exception) when (exception.IsUniqueViolation(IdempotencyIndex))
             {
                 await dbTransaction.RollbackAsync(CancellationToken.None);
                 logger.LogInformation("Idempotency key race lost; replaying the committed outcome.");
@@ -96,7 +94,7 @@ public sealed class MoneyMovementProcessor(
             }
 
             var accountIds = new[] { request.SourceAccountId, request.TargetAccountId }.OfType<Guid>().ToArray();
-            var accounts = await accountRepository.LockForUpdateAsync(accountIds, cancellationToken);
+            var accounts = await accountRepository.LockAccountsAsync(accountIds, cancellationToken);
             if (accounts.Count != accountIds.Length)
             {
                 await dbTransaction.RollbackAsync(CancellationToken.None);
@@ -209,7 +207,7 @@ public sealed class MoneyMovementProcessor(
             {
                 await unitOfWork.SaveAsync(cancellationToken);
             }
-            catch (DbUpdateException exception) when (IsUniqueViolation(exception, BatchIdempotencyIndex))
+            catch (DbUpdateException exception) when (exception.IsUniqueViolation(BatchIdempotencyIndex))
             {
                 await dbTransaction.RollbackAsync(CancellationToken.None);
                 logger.LogInformation("Batch idempotency key race lost; replaying the committed outcome.");
@@ -218,7 +216,7 @@ public sealed class MoneyMovementProcessor(
 
             // One call, so all rows are locked in id order and two batches cannot deadlock.
             var accountIds = request.Items.Select(i => i.TargetAccountId).Prepend(request.SourceAccountId).ToArray();
-            var accounts = (await accountRepository.LockForUpdateAsync(accountIds, cancellationToken)).ToDictionary(a => a.Id);
+            var accounts = (await accountRepository.LockAccountsAsync(accountIds, cancellationToken)).ToDictionary(a => a.Id);
             if (accounts.Count != accountIds.Length)
             {
                 await dbTransaction.RollbackAsync(CancellationToken.None);
@@ -230,19 +228,21 @@ public sealed class MoneyMovementProcessor(
             businessDate = businessCalendar.GetBusinessDate(now);
             var source = accounts[request.SourceAccountId];
             var transactions = new List<FinancialTransaction>(request.Items.Count);
-            if (CheckBatch(source, request.Items, accounts, totalAmount) is { } failureReason)
+            if (CheckBatch(source, request.Items, accounts, totalAmount) is { } failure)
             {
-                batch.Fail(failureReason, now);
-                logger.LogInformation("Batch {BatchId} failed: {FailureReason}", batch.Id, failureReason);
+                batch.Fail(failure.AccountNumber is null ? failure.Reason.ToString() : $"{failure.AccountNumber}: {failure.Reason}", now);
+                logger.LogInformation("Batch {BatchId} failed: {FailureReason} on account {AccountNumber}",
+                    batch.Id, failure.Reason, MaskAccountNumber(failure.AccountNumber));
             }
             else
             {
                 foreach (var (targetAccountId, amount) in request.Items)
                 {
                     var target = accounts[targetAccountId];
+                    // Items have no key of their own, so they carry the batch hash as a fingerprint.
                     var transaction = FinancialTransaction.Start(TransactionNumberGenerator.Generate(businessDate), TransactionType.Transfer, amount,
                         source.Currency, source.Id, target.Id, request.Description, request.InitiatedByUserId, idempotencyKey: null,
-                        RequestHasher.Hash(TransactionType.Transfer, source.Id, target.Id, amount, request.Description), batch.Id, now);
+                        request.RequestHash, batch.Id, now);
 
                     source.Debit(amount, now);
                     target.Credit(amount, now);
@@ -277,14 +277,14 @@ public sealed class MoneyMovementProcessor(
     }
 
     // The source is checked for the batch total; a source shortfall is reported without an account number.
-    private static string? CheckBatch(Account source, IReadOnlyList<(Guid TargetAccountId, decimal Amount)> items,
-        IReadOnlyDictionary<Guid, Account> accounts, decimal totalAmount)
+    private static (string? AccountNumber, TransactionFailureReason Reason)? CheckBatch(Account source,
+        IReadOnlyList<(Guid TargetAccountId, decimal Amount)> items, IReadOnlyDictionary<Guid, Account> accounts, decimal totalAmount)
     {
         if (source.CheckDebit(totalAmount, source.Currency) is { } sourceFailure)
         {
             return sourceFailure == TransactionFailureReason.InsufficientFunds
-                ? sourceFailure.ToString()
-                : $"{source.AccountNumber}: {sourceFailure}";
+                ? (null, sourceFailure)
+                : (source.AccountNumber, sourceFailure);
         }
 
         foreach (var (targetAccountId, _) in items)
@@ -292,12 +292,16 @@ public sealed class MoneyMovementProcessor(
             var target = accounts[targetAccountId];
             if (target.CheckCredit(source.Currency) is { } targetFailure)
             {
-                return $"{target.AccountNumber}: {targetFailure}";
+                return (target.AccountNumber, targetFailure);
             }
         }
 
         return null;
     }
+
+    // Logs keep only the last 4 digits of an account number.
+    private static string MaskAccountNumber(string? accountNumber) =>
+        accountNumber is null ? "-" : $"****{accountNumber[^4..]}";
 
     private static IDataResult<BatchTransferResponse> ToBatchResult(TransferBatch batch, IReadOnlyList<FinancialTransaction> transactions, bool isReplay)
     {
@@ -320,11 +324,6 @@ public sealed class MoneyMovementProcessor(
         decimal inAmount, decimal outAmount, CancellationToken cancellationToken) =>
         dailySummaryRepository.UpsertAsync(new AccountDailySummaryDelta(account.Id, businessDate, request.Type, account.Currency,
             inAmount, outAmount, CompletedCount: account.Id == initiatingAccountId ? 1 : 0, FailedCount: 0, FailedAmount: 0m), cancellationToken);
-
-    // Npgsql puts the PostgresException fields into Exception.Data, so Application needs no Npgsql reference.
-    private static bool IsUniqueViolation(DbUpdateException exception, string constraintName) =>
-        exception.InnerException is DbException { SqlState: UniqueViolation } inner
-        && inner.Data["ConstraintName"] as string == constraintName;
 
     private static TransactionResultResponse ToResponse(FinancialTransaction transaction) =>
         new(transaction.Id, transaction.TransactionNumber, transaction.Type, transaction.Status,

@@ -277,8 +277,9 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   canonical form (`Guid.ToString("D")`, lowercase), so different spellings of the same UUID are one key.
 - Two identical requests can both miss the lookup. The second insert then waits on the unique index and gets
   `23505` on `ux_financial_transactions_user_idempotency_key` once the first commits; the processor rolls back and
-  replays the committed outcome instead of returning an error. The constraint name is read from the exception's
-  `Data`, so the Application layer needs no Npgsql reference.
+  replays the committed outcome instead of returning an error. One helper, `DbUpdateException.IsUniqueViolation`,
+  reads `SqlState` and the constraint name from the exception's `Data`, so the Application layer needs no Npgsql
+  reference; `GlobalExceptionHandler` uses the same helper to map any other unique violation to 409.
 - The transaction's currency is read (untracked) before the insert, because the row is immutable after insert
   except for the status fields; account currency never changes, so this read cannot go stale.
 - Daily summaries are written with one `INSERT … ON CONFLICT (account_id, date, type) DO UPDATE SET x = x + EXCLUDED.x`
@@ -298,7 +299,7 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   size, duplicate targets and each item's amount (same rules as a single transfer); the handler resolves the numbers to
   ids (untracked, unknown → 404) and rejects the source as a target with 400.
 - `MoneyMovementProcessor.ExecuteBatchAsync`: idempotency lookup on `transfer_batches` → begin transaction → insert the
-  `Pending` batch → one `LockForUpdateAsync` call with the source and all targets (one id-ordered lock set, so two
+  `Pending` batch → one `LockAccountsAsync` call with the source and all targets (one id-ordered lock set, so two
   batches cannot deadlock) → checks on the locked rows → writes → commit.
 - Checks: the source is debited for the **total**, so items that each fit the balance but together do not are rejected;
   each target must accept a credit in the source currency. All checks run before the first write, so a failure has no
@@ -312,6 +313,10 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   insert race (`23505`) replays the committed batch, as for single movements. `RequestHasher.HashBatch` fingerprints
   the source, the items **in request order** and the description, so a reordered batch with the same key is a 409. A
   replay returns the stored batch with its transactions in the original item order.
+- Idempotency keys are scoped per endpoint type: single movements and batches have separate key spaces
+  (`financial_transactions` vs `transfer_batches`), so the same key on both executes both.
+- Batch items have no key of their own; they store the batch's request hash only as a fingerprint (the column is
+  required). The failure log line masks the account number to its last 4 digits; the stored reason keeps it.
 - Rejected: a separate transaction per item (partial batches); a second database transaction to record the failure
   (unneeded, since nothing is written before the checks pass); locking accounts one by one (deadlock risk).
 
@@ -335,14 +340,14 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   the row locks of five hot accounts, which is the cost of Approach A on a worst-case workload.
 - Npgsql's default pool (100) equals PostgreSQL's default `max_connections` (100). Under load the API held all of them,
   and one extra client (`psql`) made 75 % of the requests fail with `53300 too many clients` (500). The compose
-  connection string now sets `Maximum Pool Size=50`: room for other clients and, with fewer connections contending for
-  the same rows, higher throughput (178 → 278 RPS) and lower p95 (3.6 s → 1.42 s).
+  connection string now sets `Maximum Pool Size=50`: room for other clients. The next run measured 278 RPS (was 178) and
+  p95 1.42 s (was 3.6 s), consistent with fewer connections contending for the same rows.
 
 ## Accounts
 
 - Ownership is checked in one place (`AccountAccessGuard`): admins see every account, customers only their own.
   A foreign account returns 404, not 403, so account ids cannot be probed.
-- `LockForUpdateAsync` runs `SELECT … ORDER BY id FOR NO KEY UPDATE` inside the caller's transaction (pessimistic
+- `LockAccountsAsync` runs `SELECT … ORDER BY id FOR NO KEY UPDATE` inside the caller's transaction (pessimistic
   lock for money movement; ordering by id prevents deadlocks). It selects `xmin` explicitly because `*` skips system
   columns. `NO KEY UPDATE`, not `FOR UPDATE`: inserting a row with a foreign key to the account (the `Pending`
   transaction) takes `FOR KEY SHARE` on it, and upgrading that to `FOR UPDATE` deadlocked under parallel load
@@ -356,7 +361,7 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
 - Account numbers: generate, check unused, up to 3 tries; the unique index is the final guard. Catching a unique
   violation and retrying inside the same transaction is impossible in PostgreSQL (the transaction is aborted).
 - Account lookup (for choosing a transfer target) returns only the masked holder name, currency and active flag,
-  and is rate limited per user (30/min) against enumeration.
+  and is rate limited per user (30/min, `RateLimiting:Lookup:PermitLimit`) against enumeration.
 
 ## Customers
 
@@ -375,6 +380,8 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
 - Routes: `GET /api/accounts/{id}/transactions` (admin any, customer own; foreign account → 404 via `AccountAccessGuard`),
   `GET /api/accounts/{id}/transactions/export` (CSV), `GET /api/transactions` (admin, optional `customerId`),
   `GET /api/transactions/{transactionNumber}` (customer only if the source or target account is its own, else 404).
+- The detail returns only the caller's own ledger entries (admin: all), so a transfer never reveals the counterparty's
+  `balanceAfter`.
   The read routes opt out of the `money` rate limit.
 - Filters: business-date `from`/`to`, `type`, `status`, `minAmount`/`maxAmount`, `sortBy` (`CreatedAt`/`Amount`),
   `sortDirection`, `cursor`, `pageSize` (1..100). Failed attempts are included; `direction` and `balanceAfter` are
@@ -395,8 +402,8 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   `created_at >= start(from) AND created_at < start(to + 1)`, so a transfer at 00:30 Istanbul time belongs to that day.
 - Export streams rows straight from the database (`AsAsyncEnumerable`) into `Response.Body`: a header row, invariant
   culture (ISO 8601 times, `F2` amounts), RFC 4180 quoting for the description, a flush every 500 rows. Memory stays
-  flat for any history size. Cursor and page size are ignored. Not handled: CSV formula injection (a description
-  starting with `=` opens as a formula in spreadsheets).
+  flat for any history size. Cursor and page size are ignored. CSV formula injection (OWASP): a description starting
+  with `=`, `+`, `-`, `@`, tab or CR gets a leading `'`, so spreadsheets show it as text instead of running it.
 - Rejected: offset paging (above); a single `OR` query (one index cannot serve both columns); loading the export into
   memory or a temp file.
 
@@ -417,10 +424,6 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   the account's row lock is held, so the order equals the real balance order (timestamps and v7 ids can tie or invert). The opening balance is the
   `balance_after` of the last entry before the start of the first business day (Europe/Istanbul, converted to UTC), or 0;
   the closing balance is the last line's `balance_after`, or the opening balance when there are no lines.
-- **Caching.** Report endpoints use the `reports` output-cache policy (default 30 s, `Reporting:CacheSeconds`, 0 disables).
-  The built-in policy skips requests with an Authorization header, so a custom policy is used. The cache key varies by the
-  full query string and by the user's `sub`, so one user's report is never served to another. The cache is per instance
-  (in memory); reports may be up to the cache lifetime stale.
 
 ## API host & error model
 
@@ -465,8 +468,8 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   routes return a normal 404. Policies `AdminOnly`, `CustomerOnly`.
 - A global MVC filter blocks tokens with `pwd_change=true` (403, `code = passwordChangeRequired`) except on
   actions marked `[AllowWhenPasswordChangeRequired]` (`me`, `change-password`, `logout`).
-- Rate limit `auth`: built-in fixed window, 10 requests/minute per client IP on login/refresh/change-password,
-  429 on reject.
+- Rate limit `auth`: built-in fixed window, 10 requests/minute per client IP on login/refresh/change-password
+  (`RateLimiting:Auth:PermitLimit`), 429 on reject.
 - Failed `IdentityResult`s are never ignored: a failed profile update throws (the command transaction rolls the
   password change back with it); a failed lockout-counter update is logged and the login result stays the same.
 - Roles `Admin`/`Customer` are reference data seeded with `HasData` in a migration, so they exist however the
@@ -500,9 +503,9 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
 
 Measured limit today (see [tests/Load/README.md](../tests/Load/README.md)): with all traffic on five hot accounts,
 throughput is bounded by row-lock waits, not by CPU; with traffic spread over many accounts, transfers rarely wait for
-each other. The API is stateless apart from the in-memory output cache and rate-limit counters, so the next steps are:
+each other. The API is stateless apart from the in-memory rate-limit counters, so the next steps are:
 
-1. **More API instances** behind a load balancer. Needed first: a shared rate-limit store and output cache (Redis), Data
+1. **More API instances** behind a load balancer. Needed first: a shared rate-limit store (Redis), Data
    Protection keys in a shared store, migrations as a deployment step (`dotnet ef migrations bundle`), and a pool size per
    instance that keeps `instances × Maximum Pool Size` below PostgreSQL's `max_connections` (or PgBouncer in
    transaction mode in front of it).

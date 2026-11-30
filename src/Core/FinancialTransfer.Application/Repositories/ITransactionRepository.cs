@@ -11,8 +11,6 @@ public interface ITransactionRepository
 
     Task AddAsync(FinancialTransaction transaction, CancellationToken cancellationToken);
 
-    Task AddRangeAsync(IEnumerable<FinancialTransaction> transactions, CancellationToken cancellationToken);
-
     Task AddLedgerEntriesAsync(IEnumerable<LedgerEntry> entries, CancellationToken cancellationToken);
 
     Task<CursorPagedResponse<TransactionHistoryItemResponse>> GetAccountHistoryAsync(Guid accountId, TransactionHistoryFilter filter,

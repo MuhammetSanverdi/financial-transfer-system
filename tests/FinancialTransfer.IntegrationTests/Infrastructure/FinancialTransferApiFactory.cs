@@ -30,10 +30,9 @@ public sealed class FinancialTransferApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Seed:CreateAdmin", "true");
         builder.UseSetting("Seed:AdminEmail", AdminEmail);
         builder.UseSetting("Seed:AdminPassword", AdminPassword);
-        builder.UseSetting("RateLimiting:PermitLimit", "10000");
+        builder.UseSetting("RateLimiting:Auth:PermitLimit", "10000");
+        builder.UseSetting("RateLimiting:Lookup:PermitLimit", "10000");
         builder.UseSetting("RateLimiting:Money:PermitLimit", "10000");
-        // No output cache by default so tests see fresh reports; cache tests enable it on their own host.
-        builder.UseSetting("Reporting:CacheSeconds", "0");
         builder.UseSetting("Jwt:SigningKey", "integration-tests-only-signing-key-0123456789abcdef");
     }
 

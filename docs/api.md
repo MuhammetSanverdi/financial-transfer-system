@@ -30,7 +30,7 @@ when `Docs:Enabled=true` (on in compose). The exported document is [`openapi.jso
 | POST | `/api/auth/login` | anonymous | Email + password → access token, sets refresh cookie | 200 | 400, 401, 429 |
 | POST | `/api/auth/refresh` | anonymous | Rotates the refresh cookie, new access token | 200 | 401, 429 |
 | POST | `/api/auth/logout` | anonymous | Revokes the cookie's refresh token, clears the cookie | 204 | – |
-| POST | `/api/auth/change-password` | Any | Changes the password, revokes other sessions, returns new tokens | 200 | 400, 429 |
+| POST | `/api/auth/change-password` | Any | Changes the password, revokes other sessions, returns new tokens | 200 | 400, 404, 429 |
 | GET | `/api/auth/me` | Any | Current user profile | 200 | 404 |
 
 ### Customers (admin)
@@ -65,7 +65,7 @@ when `Docs:Enabled=true` (on in compose). The exported document is [`openapi.jso
 | POST | `/api/transactions/transfers` | Customer | `{sourceAccountId, targetAccountNumber, amount, description?}` | 201 | 400, 404, 409, 422, 429 |
 | POST | `/api/transactions/transfers/batch` | Customer | `{sourceAccountId, items:[{targetAccountNumber, amount}], description?}`, all or nothing | 201 | 400, 404, 409, 422, 429 |
 | GET | `/api/transactions` | Admin | All transactions, same filters as history, optional `customerId` | 200 | 400 |
-| GET | `/api/transactions/{transactionNumber}` | Admin, Customer (source or target own) | Transaction with its ledger entries | 200 | 404 |
+| GET | `/api/transactions/{transactionNumber}` | Admin, Customer (own source, or own target unless a failed transfer) | Transaction with the caller's own ledger entries (admin: all) | 200 | 404 |
 
 All four `POST` routes require an `Idempotency-Key` header. A business failure (insufficient funds, passive account,
 currency mismatch) is stored as a `Failed` transaction and returned as **422** with that transaction in `data`.
@@ -73,7 +73,7 @@ currency mismatch) is stored as a `Failed` transaction and returned as **422** w
 ### Reports
 
 Customers always get their own data; admins see everything and may narrow with `customerId` or `accountId`.
-`from`/`to` are business dates, at most 366 days apart. Responses are cached per user for 30 s.
+`from`/`to` are business dates, at most 366 days apart.
 
 | Method | Route | Role | Description | Success | Errors |
 |---|---|---|---|---|---|
@@ -138,7 +138,7 @@ A rejected money movement carries the stored `Failed` transaction:
 ## Idempotency
 
 Every money `POST` needs `Idempotency-Key: <UUID>`, generated once per user intent and reused on retries.
-Keys are scoped per user.
+Keys are scoped per user and per endpoint type: single movements and batches keep separate key spaces.
 
 ```bash
 KEY=$(uuidgen)
@@ -149,7 +149,7 @@ curl -X POST http://localhost:8080/api/transactions/transfers \
 
 | Request | Response |
 |---|---|
-| First request | `201 Created`, `Location: /api/transactions/FT20261130C8EGJ3E187` (or 422 if it failed) |
+| First request | `201 Created`, `Location: /api/transactions/FT20261130C8EGJ3E187` (single movements; batch has no Location) (or 422 if it failed) |
 | Same key, same body (retry) | The stored outcome with its original status (201 or 422) and `Idempotency-Replayed: true`; nothing is executed again |
 | Same key, different body | `409` `conflict` — "This Idempotency-Key was already used with a different request." |
 | Missing or non-UUID key | `400` `validation` |

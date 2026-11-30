@@ -149,6 +149,37 @@ public sealed class BatchTransferTests(FinancialTransferApiFactory factory) : Mo
     }
 
     [Fact]
+    public async Task BatchTransfer_ReplayOfFailedBatch_ReturnsSame422()
+    {
+        var (source, targets) = await CreateSourceAndTargetsAsync(2);
+        await FundAsync(source.Id, 100m);
+        await SignInAsCustomerAsync("ada@test.local");
+        var key = NewKey();
+        List<(string, decimal)> items = [(targets[0].Number, 60m), (targets[1].Number, 60m)];
+        var first = await BatchAsync(source.Id, items, key);
+
+        // Enough money now, but the stored outcome is replayed, not re-evaluated.
+        await FundAsync(source.Id, 500m);
+        await LoginAsCustomerAsync("ada@test.local");
+        var second = await BatchAsync(source.Id, items, key);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        second.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        second.Headers.GetValues("Idempotency-Replayed").ShouldHaveSingleItem().ShouldBe("true");
+        var firstBody = await first.Content.ReadFromJsonAsync<JsonElement>(CancellationToken);
+        var secondBody = await second.Content.ReadFromJsonAsync<JsonElement>(CancellationToken);
+        secondBody.GetProperty("title").GetString().ShouldBe(firstBody.GetProperty("title").GetString());
+        var firstData = firstBody.GetProperty("data");
+        var secondData = secondBody.GetProperty("data");
+        secondData.GetProperty("batchId").GetGuid().ShouldBe(firstData.GetProperty("batchId").GetGuid());
+        secondData.GetProperty("status").GetString().ShouldBe("Failed");
+        secondData.GetProperty("failureReason").GetString().ShouldBe("InsufficientFunds");
+        secondData.GetProperty("transactions").GetArrayLength().ShouldBe(0);
+        (await GetBalanceAsync(source.Id)).ShouldBe(600m);
+        (await GetBatchCountAsync()).ShouldBe(1);
+    }
+
+    [Fact]
     public async Task BatchTransfer_SameKeyDifferentItems_Returns409()
     {
         var (source, targets) = await CreateSourceAndTargetsAsync(2);

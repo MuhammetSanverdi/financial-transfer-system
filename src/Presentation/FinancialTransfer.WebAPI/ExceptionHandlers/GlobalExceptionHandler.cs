@@ -1,8 +1,8 @@
+using FinancialTransfer.Application.Common;
 using FinancialTransfer.Application.Constants;
 using FinancialTransfer.WebAPI.Common;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace FinancialTransfer.WebAPI.ExceptionHandlers;
 
@@ -34,7 +34,7 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             title = ResponseMessages.ConflictingChange;
             logger.LogWarning(exception, "Concurrent update conflict: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
         }
-        else if (exception is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } })
+        else if (exception is DbUpdateException dbUpdate && dbUpdate.IsUniqueViolation())
         {
             status = StatusCodes.Status409Conflict;
             title = ResponseMessages.ConflictingChange;

@@ -9,7 +9,7 @@ public interface IAccountRepository
     /// Locks the rows with FOR NO KEY UPDATE in id order (a fixed order prevents deadlocks) and returns them tracked.
     /// Must run inside an explicit transaction. Pass distinct ids; callers compare the returned count with the requested ids.
     /// </summary>
-    Task<IReadOnlyList<Account>> LockForUpdateAsync(IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken);
+    Task<IReadOnlyList<Account>> LockAccountsAsync(IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken);
 
     Task<Account?> GetByAccountNumberAsync(string accountNumber, CancellationToken cancellationToken);
 

@@ -20,7 +20,7 @@ public static class ValidationMessages
     public const string EmailTooLong = "Email must be at most 256 characters.";
     public const string PhoneNumberInvalid = "Phone number must be in international format, e.g. +905551234567.";
     public const string InitialPasswordRequired = "Initial password is required.";
-    public const string PageInvalid = "Page must be at least 1.";
+    public const string PageInvalid = "Page must be between 1 and 1000000.";
     public const string PageSizeInvalid = "Page size must be between 1 and 100.";
     public const string SearchTooLong = "Search must be at most 100 characters.";
     public const string AccountNameLength = "Account name must be between 1 and 100 characters.";

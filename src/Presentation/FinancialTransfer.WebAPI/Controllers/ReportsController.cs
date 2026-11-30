@@ -8,13 +8,11 @@ using FinancialTransfer.Application.Results;
 using FinancialTransfer.WebAPI.Common;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Microsoft.AspNetCore.OutputCaching;
 
 namespace FinancialTransfer.WebAPI.Controllers;
 
 // Customers see only their own accounts; admins see everything and may narrow by customerId/accountId.
 [Route("api/reports")]
-[OutputCache(PolicyName = ReportsCachePolicy.Name)]
 public sealed class ReportsController : ApiControllerBase
 {
     /// <summary>Total in, out and net per currency over a date range.</summary>

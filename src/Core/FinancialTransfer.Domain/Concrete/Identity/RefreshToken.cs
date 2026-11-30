@@ -16,12 +16,4 @@ public class RefreshToken : ImmutableEntity
         new() { UserId = userId, TokenHash = tokenHash, ExpiresAt = expiresAt, CreatedAt = now };
 
     public bool IsActive(DateTime now) => RevokedAt is null && ExpiresAt > now;
-
-    public void Revoke(DateTime now, string? replacedByTokenHash)
-    {
-        if (RevokedAt is not null) return;
-
-        RevokedAt = now;
-        ReplacedByTokenHash = replacedByTokenHash;
-    }
 }

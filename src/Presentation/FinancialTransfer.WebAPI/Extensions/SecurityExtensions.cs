@@ -19,12 +19,11 @@ public static class SecurityExtensions
         // Read lazily from the final configuration, so tests can raise the limit.
         services.AddOptions<RateLimiterOptions>().Configure<IConfiguration>((options, configuration) =>
         {
-            var permitLimit = configuration.GetValue("RateLimiting:PermitLimit", 10);
             options.AddPolicy(AuthPolicies.AuthRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
                 httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                 _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = permitLimit,
+                    PermitLimit = configuration.GetValue("RateLimiting:Auth:PermitLimit", 10),
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
                 }));
@@ -34,7 +33,7 @@ public static class SecurityExtensions
                 httpContext.User.FindFirst(AuthClaimTypes.Subject)?.Value ?? "anonymous",
                 _ => new FixedWindowRateLimiterOptions
                 {
-                    PermitLimit = configuration.GetValue("RateLimiting:LookupPermitLimit", 30),
+                    PermitLimit = configuration.GetValue("RateLimiting:Lookup:PermitLimit", 30),
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
                 }));

@@ -1,8 +1,6 @@
 using System.Text.Json.Serialization;
-using FinancialTransfer.WebAPI.Common;
 using FinancialTransfer.WebAPI.ExceptionHandlers;
 using FinancialTransfer.WebAPI.Filters;
-using Microsoft.AspNetCore.OutputCaching;
 
 namespace FinancialTransfer.WebAPI.Extensions;
 
@@ -32,14 +30,6 @@ public static class ApiExtensions
 
         services.AddHealthChecks().AddDbContextCheck<Persistence.Context.FinancialTransferDbContext>();
         services.AddSingleton(TimeProvider.System);
-
-        services.AddOutputCache();
-        // Read lazily from the final configuration, so tests can change the lifetime.
-        services.AddOptions<OutputCacheOptions>().Configure<IConfiguration>((options, config) =>
-        {
-            var seconds = config.GetValue("Reporting:CacheSeconds", 30);
-            options.AddPolicy(ReportsCachePolicy.Name, new ReportsCachePolicy(TimeSpan.FromSeconds(seconds)));
-        });
 
         return services;
     }
