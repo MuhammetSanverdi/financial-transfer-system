@@ -32,6 +32,9 @@ export const failureReasonLabels: Record<TransactionFailureReason, string> = {
   CurrencyMismatch: 'para birimi uyuşmuyor',
 };
 
+// A Failed transaction without a reason the client knows.
+export const unknownFailureReasonLabel = 'işlem reddedildi';
+
 export const currencyLabels: Record<Currency, string> = {
   TRY: '₺',
   USD: 'USD',

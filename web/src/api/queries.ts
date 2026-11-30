@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { apiFetch } from './client';
+import { apiFetch, type ApiResult } from './client';
 import type { components } from './schema';
 
 type Schemas = components['schemas'];
@@ -9,6 +9,11 @@ export type HistoryItem = Schemas['TransactionHistoryItemResponse'];
 export type HistoryPage = Schemas['CursorPagedResponseOfTransactionHistoryItemResponse'];
 export type CreateAccountRequest = Schemas['CreateAccountCommandRequest'];
 export type TransactionDetail = Schemas['TransactionDetailResponse'];
+export type AccountLookup = Schemas['AccountLookupResponse'];
+export type TransferRequest = Schemas['TransferCommandRequest'];
+export type TransactionResult = Schemas['TransactionResultResponse'];
+export type BatchTransferRequest = Schemas['BatchTransferCommandRequest'];
+export type BatchTransferResult = Schemas['BatchTransferResponse'];
 
 // One place for cache keys, so mutations invalidate exactly what screens read.
 export const queryKeys = {
@@ -20,6 +25,7 @@ export const queryKeys = {
   customers: (params: object) => ['customers', params] as const,
   customer: (id: string) => ['customer', id] as const,
   transactions: (filter: object) => ['transactions', filter] as const,
+  lookup: (accountNumber: string) => ['lookup', accountNumber] as const,
 };
 
 async function get<T>(path: string, signal: AbortSignal): Promise<T> {
@@ -85,4 +91,44 @@ export function useOpenAccount() {
       (await apiFetch<Account>('/api/accounts', { method: 'POST', body: JSON.stringify(body) })).data,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.myAccounts }),
   });
+}
+
+// Transfer target preview; disabled until there is a complete number to look up.
+export function useAccountLookup(accountNumber: string | null) {
+  return useQuery({
+    queryKey: queryKeys.lookup(accountNumber ?? ''),
+    queryFn: ({ signal }) =>
+      get<AccountLookup>(`/api/accounts/lookup?${new URLSearchParams({ accountNumber: accountNumber ?? '' })}`, signal),
+    enabled: accountNumber !== null,
+    // Rate limited per user (30/min): never retry, and reuse an answer for a while.
+    retry: false,
+    staleTime: 60_000,
+  });
+}
+
+// Money POSTs: the caller owns the idempotency key (see useMoneyIntent), so these are plain functions, not mutations.
+export function postTransfer(body: TransferRequest, idempotencyKey: string): Promise<ApiResult<TransactionResult>> {
+  return apiFetch<TransactionResult>('/api/transactions/transfers', {
+    method: 'POST',
+    body: JSON.stringify(body),
+    idempotencyKey,
+  });
+}
+
+export function postBatchTransfer(body: BatchTransferRequest, idempotencyKey: string): Promise<ApiResult<BatchTransferResult>> {
+  return apiFetch<BatchTransferResult>('/api/transactions/transfers/batch', {
+    method: 'POST',
+    body: JSON.stringify(body),
+    idempotencyKey,
+  });
+}
+
+// Balances, histories and reports all change after money moves (a Failed attempt is in history too).
+export function useInvalidateMoney() {
+  const queryClient = useQueryClient();
+  return () => {
+    for (const queryKey of [queryKeys.myAccounts, ['account'], ['history'], ['reports']]) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
 }

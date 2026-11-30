@@ -1,11 +1,13 @@
 import { flushSync } from 'react-dom';
 import { Navigate, RouterProvider, type DataRouter, type RouteObject } from 'react-router';
 import { AccountsPage } from '../features/accounts/AccountsPage';
+import { BatchTransferPage } from '../features/batch/BatchTransferPage';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { AccountDetailPage } from '../features/history/AccountDetailPage';
 import { TransactionDetailPage } from '../features/history/TransactionDetailPage';
 import { OverviewPage } from '../features/overview/OverviewPage';
+import { TransferPage } from '../features/transfer/TransferPage';
 import { roleHome } from './nextPath';
 import { NotFound } from './NotFound';
 import { Placeholder } from './Placeholder';
@@ -38,8 +40,8 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'hesaplar', element: <AccountsPage /> },
           { path: 'hesaplar/:id', element: <AccountDetailPage /> },
-          { path: 'transfer', element: <Placeholder title="Transfer" /> },
-          { path: 'toplu-transfer', element: <Placeholder title="Toplu transfer" /> },
+          { path: 'transfer', element: <TransferPage /> },
+          { path: 'toplu-transfer', element: <BatchTransferPage /> },
         ],
       },
       {
