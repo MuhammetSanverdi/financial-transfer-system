@@ -249,3 +249,25 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   starting with `=` opens as a formula in spreadsheets).
 - Rejected: offset paging (above); a single `OR` query (one index cannot serve both columns); loading the export into
   memory or a temp file.
+
+## Reports
+
+- **Why a summaries table.** Summary, periodic and stats reports read only `account_daily_summaries`, which every money movement
+  updates in the same transaction (atomic `INSERT ... ON CONFLICT DO UPDATE`). Reports then scan at most one row per account,
+  day and type instead of aggregating the ledger. Ranges are capped by `Reporting:MaxRangeDays` (366).
+- **Scoped vs system-wide.** For an account or customer scope, `TotalIn`/`TotalOut` sum all types, so a transfer shows as out
+  for the sender and in for the receiver. System-wide (admin, no filter) a transfer cancels out, so `TotalIn` is deposits only,
+  `TotalOut` is withdrawals only, and transfers are reported separately as `InternalTransferVolume`.
+- **Counts.** Only the initiating account counts a transaction and its failure, so transfers are never counted twice.
+  Failed batches write no item transactions and therefore no summary rows.
+- **Stats currency.** Stats are grouped by (type, currency), so amounts of different currencies are never added together.
+- **Access.** A customer always gets own data; another customer's `accountId` answers 404, like the history endpoints.
+  Admins may narrow by `customerId`/`accountId`.
+- **Statement.** Built from ledger entries (not summaries) ordered by `ledger_entries.sequence`, an identity column assigned at insert while
+  the account's row lock is held, so the order equals the real balance order (timestamps and v7 ids can tie or invert). The opening balance is the
+  `balance_after` of the last entry before the start of the first business day (Europe/Istanbul, converted to UTC), or 0;
+  the closing balance is the last line's `balance_after`, or the opening balance when there are no lines.
+- **Caching.** Report endpoints use the `reports` output-cache policy (default 30 s, `Reporting:CacheSeconds`, 0 disables).
+  The built-in policy skips requests with an Authorization header, so a custom policy is used. The cache key varies by the
+  full query string and by the user's `sub`, so one user's report is never served to another. The cache is per instance
+  (in memory); reports may be up to the cache lifetime stale.

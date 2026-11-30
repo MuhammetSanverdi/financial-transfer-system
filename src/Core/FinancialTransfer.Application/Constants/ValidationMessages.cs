@@ -41,4 +41,6 @@ public static class ValidationMessages
     public const string AmountNegative = "Amount filters must not be negative.";
     public const string FilterValueInvalid = "Filter value is not supported.";
     public const string InvalidCursor = "Cursor is invalid or does not match the requested sort.";
+    public const string ReportRangeTooLong = "The date range must not exceed {0} days.";
+    public const string ReportPeriodInvalid = "Period must be daily, weekly or monthly.";
 }

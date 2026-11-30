@@ -43,6 +43,7 @@ public static class ServiceRegistration
         services.AddSingleton<IMapper, Mapper>();
         services.AddScoped<AuthTokenIssuer>();
         services.AddScoped<AccountAccessGuard>();
+        services.AddScoped<ReportScopeResolver>();
         services.AddScoped<MoneyMovementProcessor>();
 
         return services;
