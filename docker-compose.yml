@@ -23,7 +23,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      ConnectionStrings__FinancialTransferDb: Host=postgres;Port=5432;Database=financial_transfer;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres};Gss Encryption Mode=Disable
+      ConnectionStrings__FinancialTransferDb: Host=postgres;Port=5432;Database=financial_transfer;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres};Gss Encryption Mode=Disable;Maximum Pool Size=50
       Jwt__SigningKey: ${JWT_SIGNING_KEY:-dev-only-signing-key-do-not-use-in-production-0123456789}
       Database__ApplyMigrationsOnStartup: "true"
       Seed__CreateAdmin: "true"

@@ -1,0 +1,6 @@
+# Load-test override: lifts the per-user money rate limit so k6 measures the API, not the limiter.
+# docker compose -f docker-compose.yml -f tests/Load/docker-compose.load.yml up -d --build
+services:
+  api:
+    environment:
+      RateLimiting__Money__PermitLimit: "1000000"
