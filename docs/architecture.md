@@ -41,3 +41,24 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   rows arrive.
 - Options (`Transactions`, `Reporting`) are validated at startup (`ValidateOnStart`), so bad configuration fails
   fast instead of on the first request.
+
+## Persistence
+
+- EF Core + Npgsql, snake_case names (`EFCore.NamingConventions`), `AddDbContextPool` to reuse context instances
+  under load. All entity mapping lives in `IEntityTypeConfiguration` classes, not attributes, so Domain stays
+  persistence-agnostic.
+- Money is `numeric(19,4)`; `Currency` is stored as its string code (`varchar(3)`) so rows stay readable in SQL.
+- The database enforces the invariants too, not only the code: `balance >= 0` and `amount > 0` check constraints,
+  unique account/transaction numbers, and a partial unique index on `(initiated_by_user_id, idempotency_key)`
+  for idempotent retries.
+- Immutability triggers: `ledger_entries` reject any UPDATE/DELETE; `financial_transactions` and
+  `transfer_batches` reject DELETE and allow only the `Pending → Completed/Failed` update. A bug or a manual SQL
+  session cannot rewrite history.
+- `Account.Version` maps to PostgreSQL's `xmin` as an optimistic concurrency token: a safety net behind the
+  `SELECT … FOR UPDATE` lock used by money commands.
+- Foreign keys are `Restrict`: financial history is never deleted by cascade.
+- Indexes follow the queries: `(account, created_at, id)` for keyset history, `(status|type, created_at)` for
+  admin lists and stats, `(customer_id)` and `(last_name, first_name)` for lookups.
+- Integration tests run against a real PostgreSQL (Testcontainers), not the in-memory provider, because
+  triggers, constraints, locking and `xmin` only exist in the real database. Rejected: Respawn — tables are
+  reset with `TRUNCATE` (row triggers block `DELETE`).
