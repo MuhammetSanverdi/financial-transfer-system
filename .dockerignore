@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/TestResults/
+.git/
+.idea/
+.vs/
+.superpowers/
+docs/
+tests/
+client/
+**/*.user
+.env

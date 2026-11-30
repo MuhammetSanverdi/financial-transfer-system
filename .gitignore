@@ -8,3 +8,6 @@ docs/superpowers/
 *.user
 .idea/
 TestResults/
+
+# Local secrets for docker compose (see .env.example)
+.env

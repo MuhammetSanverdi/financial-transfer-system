@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: financial_transfer
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d financial_transfer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: src/Presentation/FinancialTransfer.WebAPI/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__FinancialTransferDb: Host=postgres;Port=5432;Database=financial_transfer;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres};Gss Encryption Mode=Disable
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-dev-only-signing-key-do-not-use-in-production-0123456789}
+      Database__ApplyMigrationsOnStartup: "true"
+      Seed__CreateAdmin: "true"
+      Seed__AdminEmail: ${ADMIN_EMAIL:-admin@financialtransfer.local}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:-Admin123!}
+      Seed__DemoData: "true"
+      Docs__Enabled: "true"
+    ports:
+      - "8080:8080"
+
+volumes:
+  postgres-data:

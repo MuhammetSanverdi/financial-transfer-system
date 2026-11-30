@@ -271,3 +271,24 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   The built-in policy skips requests with an Authorization header, so a custom policy is used. The cache key varies by the
   full query string and by the user's `sub`, so one user's report is never served to another. The cache is per instance
   (in memory); reports may be up to the cache lifetime stale.
+
+## Running with Docker
+
+- **Image.** Multi-stage build with the repository root as context; the csproj files and `Directory.*.props` are copied
+  first, so `dotnet restore` is cached until a dependency changes. The runtime image is `aspnet:10.0-noble-chiseled-extra`:
+  no shell or package manager and non-root by default (smaller attack surface); `extra` adds ICU and tzdata, which
+  `Europe/Istanbul` business dates need. No container `HEALTHCHECK` (no curl in a chiseled image); `/health` checks the database.
+- **Migrations on startup in compose only.** `Database:ApplyMigrationsOnStartup` stays false in the base config; compose turns
+  it on so `docker compose up` works on an empty volume. With several instances, migrations would run as a separate
+  deployment step (`dotnet ef migrations bundle`) instead, so instances do not race.
+- **Secrets.** Compose reads `.env` (gitignored; `.env.example` is committed) and falls back to documented dev defaults.
+  The Npgsql connection string disables GSS encryption, because the chiseled image has no Kerberos library.
+- **Demo seed (`Seed:DemoData`).** Skipped when any customer exists. Customers and accounts are created by the normal
+  create-customer/create-account handlers, and every deposit, withdrawal and transfer goes through `MoneyMovementProcessor`,
+  so balances, ledger entries and daily summaries are written by the same code as real requests and stay consistent.
+  The handlers and the processor are built with a backdated seed clock (a `TimeProvider` the seeder moves forward before
+  each movement), which spreads ~30 movements per customer over the last 60 days; a fixed `Random` seed makes the history
+  repeatable. Any creation or movement that does not succeed throws, so startup fails loudly; the data already committed
+  stays and the guard then skips the seed, so a failed demo seed is fixed by resetting the volume (`docker compose down -v`).
+  Rejected: raw SQL inserts (would bypass the ledger, summaries and the immutability rules) and seeding over HTTP
+  (rate limits, slower, needs a running server).

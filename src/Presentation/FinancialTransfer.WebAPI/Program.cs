@@ -32,6 +32,12 @@ if (app.Configuration.GetValue<bool>("Seed:CreateAdmin"))
     await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync(CancellationToken.None);
 }
 
+if (app.Configuration.GetValue<bool>("Seed:DemoData"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedDemoDataAsync(CancellationToken.None);
+}
+
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
