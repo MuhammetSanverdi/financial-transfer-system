@@ -43,8 +43,9 @@ if (!string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAIN
 }
 
 app.UseCors(ApiExtensions.CorsPolicyName);
-app.UseRateLimiter();
+// After authentication, so the lookup limit can partition by user.
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 app.MapApiDocumentation();
 app.MapHealthChecks("/health");

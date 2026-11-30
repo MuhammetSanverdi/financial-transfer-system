@@ -23,4 +23,8 @@ public static class ValidationMessages
     public const string PageInvalid = "Page must be at least 1.";
     public const string PageSizeInvalid = "Page size must be between 1 and 100.";
     public const string SearchTooLong = "Search must be at most 100 characters.";
+    public const string AccountNameLength = "Account name must be between 1 and 100 characters.";
+    public const string CurrencyInvalid = "Currency is not supported.";
+    public const string AccountStatusInvalid = "Status must be Active or Passive.";
+    public const string AccountNumberInvalid = "Account number must be 16 digits with a valid check digit.";
 }

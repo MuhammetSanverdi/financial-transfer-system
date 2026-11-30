@@ -14,4 +14,6 @@ public static class ResponseMessages
     public const string CustomerAlreadyExists = "A customer with this identity number or email already exists.";
     public const string ConflictingChange = "The request conflicts with existing data.";
     public const string CustomerNotFound = "Customer not found.";
+    public const string AccountNotFound = "Account not found.";
+    public const string AccountNumberUnavailable = "Could not allocate an account number. Please retry.";
 }

@@ -71,6 +71,20 @@ public sealed class GlobalExceptionHandlerTests
         _logger.Levels.ShouldBe([LogLevel.Warning]);
     }
 
+    [Fact]
+    public async Task GlobalExceptionHandler_ConcurrencyConflict_Returns409AndLogsWarning()
+    {
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+
+        await new GlobalExceptionHandler(_logger).TryHandleAsync(context, new DbUpdateConcurrencyException("stale"), CancellationToken.None);
+
+        context.Response.StatusCode.ShouldBe(409);
+        context.Response.Body.Position = 0;
+        new StreamReader(context.Response.Body).ReadToEnd().ShouldContain(ResponseMessages.ConflictingChange);
+        _logger.Levels.ShouldBe([LogLevel.Warning]);
+    }
+
     private sealed class CapturingLogger : ILogger<GlobalExceptionHandler>
     {
         public List<LogLevel> Levels { get; } = [];

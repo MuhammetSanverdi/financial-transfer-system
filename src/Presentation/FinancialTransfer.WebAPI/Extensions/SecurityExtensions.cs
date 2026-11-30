@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using FinancialTransfer.Application.Constants;
 using FinancialTransfer.Domain.Concrete.Identity;
 using FinancialTransfer.WebAPI.Common;
 using Microsoft.AspNetCore.RateLimiting;
@@ -24,6 +25,16 @@ public static class SecurityExtensions
                 _ => new FixedWindowRateLimiterOptions
                 {
                     PermitLimit = permitLimit,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0
+                }));
+
+            // Per user: limits account-number enumeration through the lookup endpoint.
+            options.AddPolicy(AuthPolicies.LookupRateLimit, httpContext => RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.User.FindFirst(AuthClaimTypes.Subject)?.Value ?? "anonymous",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = configuration.GetValue("RateLimiting:LookupPermitLimit", 30),
                     Window = TimeSpan.FromMinutes(1),
                     QueueLimit = 0
                 }));

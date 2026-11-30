@@ -28,6 +28,12 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             title = ResponseMessages.InvalidRequest;
             logger.LogWarning(exception, "Bad request: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
         }
+        else if (exception is DbUpdateConcurrencyException)
+        {
+            status = StatusCodes.Status409Conflict;
+            title = ResponseMessages.ConflictingChange;
+            logger.LogWarning(exception, "Concurrent update conflict: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+        }
         else if (exception is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } })
         {
             status = StatusCodes.Status409Conflict;

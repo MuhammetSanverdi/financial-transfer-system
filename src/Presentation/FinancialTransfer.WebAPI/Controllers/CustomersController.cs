@@ -1,7 +1,9 @@
 using FinancialTransfer.Application.Abstractions.Messaging;
 using FinancialTransfer.Application.Common;
+using FinancialTransfer.Application.Features.Commands.CreateAccount;
 using FinancialTransfer.Application.Features.Commands.CreateCustomer;
 using FinancialTransfer.Application.Features.Commands.UpdateCustomer;
+using FinancialTransfer.Application.Features.Queries.GetCustomerAccounts;
 using FinancialTransfer.Application.Features.Queries.GetCustomerById;
 using FinancialTransfer.Application.Features.Queries.GetCustomers;
 using FinancialTransfer.Application.Results;
@@ -54,4 +56,26 @@ public sealed class CustomersController : ApiControllerBase
         [FromServices] IQueryHandler<GetCustomerByIdQueryRequest, IDataResult<CustomerResponse>> handler,
         CancellationToken cancellationToken) =>
         ToActionResult(await handler.HandleAsync(new GetCustomerByIdQueryRequest(id), cancellationToken));
+
+    /// <summary>Opens an account on behalf of a customer.</summary>
+    [HttpPost("{customerId:guid}/accounts")]
+    [ProducesResponseType<SuccessDataResult<AccountResponse>>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> CreateAccountAsync(
+        Guid customerId,
+        CreateAccountCommandRequest request,
+        [FromServices] ICommandHandler<CreateAccountCommandRequest, IDataResult<AccountResponse>> handler,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request with { CustomerId = customerId }, cancellationToken);
+        return ToCreatedResult(result, result.Data is { } account ? $"/api/accounts/{account.Id}" : null);
+    }
+
+    /// <summary>Lists the accounts of a customer.</summary>
+    [HttpGet("{customerId:guid}/accounts")]
+    [ProducesResponseType<SuccessDataResult<IReadOnlyList<AccountResponse>>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAccountsAsync(
+        Guid customerId,
+        [FromServices] IQueryHandler<GetCustomerAccountsQueryRequest, IDataResult<IReadOnlyList<AccountResponse>>> handler,
+        CancellationToken cancellationToken) =>
+        ToActionResult(await handler.HandleAsync(new GetCustomerAccountsQueryRequest(customerId), cancellationToken));
 }

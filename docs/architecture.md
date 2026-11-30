@@ -130,3 +130,16 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   list uses offset paging (small, admin-only, needs page numbers).
 - The forced-password-change filter skips `[AllowAnonymous]` endpoints: `[AllowAnonymous]` skips authorization,
   not authentication, so a stale token would otherwise block login.
+
+## Accounts
+
+- Ownership is checked in one place (`AccountAccessGuard`): admins see every account, customers only their own.
+  A foreign account returns 404, not 403, so account ids cannot be probed.
+- `LockForUpdateAsync` runs `SELECT … ORDER BY id FOR UPDATE` inside the caller's transaction (pessimistic lock for
+  money movement; ordering by id prevents deadlocks). It selects `xmin` explicitly because `*` skips system columns.
+- Updates that don't lock (e.g. an admin changing status) are protected by the `xmin` row version: a concurrent
+  change makes `SaveChanges` throw `DbUpdateConcurrencyException`, mapped to 409.
+- Account numbers: generate, check unused, up to 3 tries; the unique index is the final guard. Catching a unique
+  violation and retrying inside the same transaction is impossible in PostgreSQL (the transaction is aborted).
+- Account lookup (for choosing a transfer target) returns only the masked holder name, currency and active flag,
+  and is rate limited per user (30/min) against enumeration.
