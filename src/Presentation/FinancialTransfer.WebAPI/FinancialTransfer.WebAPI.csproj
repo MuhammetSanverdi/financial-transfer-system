@@ -1,6 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../Core/FinancialTransfer.Application/FinancialTransfer.Application.csproj" />
     <ProjectReference Include="../../Infrastructure/FinancialTransfer.Persistence/FinancialTransfer.Persistence.csproj" />
     <ProjectReference Include="../../Infrastructure/FinancialTransfer.Infrastructure/FinancialTransfer.Infrastructure.csproj" />
