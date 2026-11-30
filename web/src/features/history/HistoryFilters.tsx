@@ -47,7 +47,8 @@ const COMMITTABLE_DATE = /^(19|20)\d{2}-\d{2}-\d{2}$/;
 type Props = {
   filter: HistoryFilter;
   errors: FilterErrors;
-  currency: Currency;
+  // Without one (all accounts) the amount fields carry no currency suffix.
+  currency?: Currency;
   onChange: (next: HistoryFilter) => void;
 };
 
@@ -98,7 +99,7 @@ export function HistoryFilters({ filter, errors, currency, onChange }: Props) {
   };
 
   const isDefault = writeFilter(filter).toString() === writeFilter(emptyFilter).toString();
-  const suffix = currencyLabels[currency];
+  const suffix = currency ? currencyLabels[currency] : undefined;
 
   return (
     <div className={styles.bar}>

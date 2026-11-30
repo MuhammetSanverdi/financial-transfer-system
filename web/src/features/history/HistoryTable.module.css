@@ -124,3 +124,17 @@
     background: var(--surface2);
   }
 }
+
+/* desktop: the date column stays put while the table scrolls sideways */
+@media (min-width: 640px) {
+  .admin th:first-child,
+  .admin td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--surface);
+  }
+  .admin .row:hover td:first-child {
+    background: var(--surface2);
+  }
+}

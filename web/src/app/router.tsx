@@ -13,7 +13,7 @@ import { roleHome } from './nextPath';
 import { NotFound } from './NotFound';
 import { CustomersPage } from '../features/admin-customers/CustomersPage';
 import { CustomerDetailPage } from '../features/admin-customers/CustomerDetailPage';
-import { Placeholder } from './Placeholder';
+import { TransactionsPage } from '../features/admin-transactions/TransactionsPage';
 import { RequireAuth } from './RequireAuth';
 import { Shell } from './Shell';
 import { useSession } from './useSession';
@@ -52,7 +52,7 @@ export const routes: RouteObject[] = [
         children: [
           { path: 'yonetim/musteriler', element: <CustomersPage /> },
           { path: 'yonetim/musteriler/:id', element: <CustomerDetailPage /> },
-          { path: 'yonetim/islemler', element: <Placeholder title="İşlemler" /> },
+          { path: 'yonetim/islemler', element: <TransactionsPage /> },
         ],
       },
       { path: '*', element: <NotFound /> },

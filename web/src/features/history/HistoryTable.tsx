@@ -10,15 +10,17 @@ import styles from './HistoryTable.module.css';
 type Props = {
   items: HistoryItem[];
   sort: Pick<HistoryFilter, 'sort' | 'dir'>;
+  // All-accounts list for admins: no running balance, first column stays while scrolling sideways.
+  admin?: boolean;
 };
 
 /** Account history; each row links to the transaction. Under 640 px the rows stack. */
-export function HistoryTable({ items, sort }: Props) {
+export function HistoryTable({ items, sort, admin = false }: Props) {
   const ariaSort = (column: HistoryFilter['sort']) =>
     sort.sort === column ? (sort.dir === 'Asc' ? 'ascending' : 'descending') : undefined;
 
   return (
-    <table className={styles.table}>
+    <table className={`${styles.table} ${admin ? styles.admin : ''}`}>
       <thead>
         <tr>
           <th scope="col" aria-sort={ariaSort('CreatedAt')}>
@@ -29,9 +31,11 @@ export function HistoryTable({ items, sort }: Props) {
           <th scope="col" className={styles.right} aria-sort={ariaSort('Amount')}>
             Tutar
           </th>
-          <th scope="col" className={styles.right}>
-            Bakiye
-          </th>
+          {admin ? null : (
+            <th scope="col" className={styles.right}>
+              Bakiye
+            </th>
+          )}
         </tr>
       </thead>
       <tbody>
@@ -51,13 +55,15 @@ export function HistoryTable({ items, sort }: Props) {
               <td className={`${styles.right} ${styles.amount}`}>
                 <TransactionAmount item={t} />
               </td>
-              <td className={`${styles.right} ${styles.balance}`}>
-                {t.balanceAfter === null ? (
-                  <span className={styles.sub}>—</span>
-                ) : (
-                  <Money amount={t.balanceAfter} currency={t.currency} muted />
-                )}
-              </td>
+              {admin ? null : (
+                <td className={`${styles.right} ${styles.balance}`}>
+                  {t.balanceAfter === null ? (
+                    <span className={styles.sub}>—</span>
+                  ) : (
+                    <Money amount={t.balanceAfter} currency={t.currency} muted />
+                  )}
+                </td>
+              )}
             </tr>
           );
         })}

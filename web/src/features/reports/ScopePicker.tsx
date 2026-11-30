@@ -15,6 +15,8 @@ type Props = {
   onChange: (scope: Scope) => void;
   // The statement needs one account; other reports may cover all.
   requireAccount: boolean;
+  // Admin only: false stops at the customer (no account select).
+  showAccount?: boolean;
 };
 
 const ALL = '';
@@ -55,7 +57,7 @@ function CustomerPicker({ scope, onChange, requireAccount }: Props) {
   );
 }
 
-function AdminPicker({ scope, onChange, requireAccount }: Props) {
+function AdminPicker({ scope, onChange, requireAccount, showAccount = true }: Props) {
   const [search, setSearch] = useState('');
   const customers = useCustomerSearch(useDebounced(search.trim(), 300));
   const accounts = useCustomerAccounts(scope.customer?.id ?? '');
@@ -79,7 +81,7 @@ function AdminPicker({ scope, onChange, requireAccount }: Props) {
         placeholder={customers.isError ? 'Müşteriler yüklenemedi' : 'Tüm sistem'}
         onChange={pickCustomer}
       />
-      {selected ? (
+      {selected && showAccount ? (
         <Select
           label="Hesap"
           value={scope.accountId}

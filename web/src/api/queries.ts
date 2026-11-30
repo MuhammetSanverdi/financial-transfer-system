@@ -23,6 +23,8 @@ export type CustomerPage = Schemas['PagedResponseOfCustomerListItemResponse'];
 export type Customer = Schemas['CustomerResponse'];
 export type CreateCustomerRequest = Schemas['CreateCustomerCommandRequest'];
 export type UpdateCustomerRequest = Schemas['UpdateCustomerCommandRequest'];
+export type DepositRequest = Schemas['DepositCommandRequest'];
+export type WithdrawRequest = Schemas['WithdrawCommandRequest'];
 export type BatchTransferResult = Schemas['BatchTransferResponse'];
 
 // One place for cache keys, so mutations invalidate exactly what screens read.
@@ -106,6 +108,22 @@ export function useCustomerAccounts(customerId: string) {
     queryKey: [...queryKeys.customer(customerId), 'accounts'],
     queryFn: ({ signal }) => get<Account[]>(`/api/customers/${encodeURIComponent(customerId)}/accounts`, signal),
     enabled: customerId !== '',
+  });
+}
+
+// Admin: every transaction, optionally only those touching one customer's accounts.
+export function useAllTransactions(customerId: string, filter: Record<string, string>, enabled: boolean, pageSize = 25) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.transactions({ ...filter, customerId, pageSize }),
+    queryFn: ({ signal, pageParam }) => {
+      const params = new URLSearchParams({ ...filter, PageSize: String(pageSize) });
+      if (customerId) params.set('customerId', customerId);
+      if (pageParam) params.set('Cursor', pageParam);
+      return get<HistoryPage>(`/api/transactions?${params}`, signal);
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.hasMore ? last.nextCursor : null),
+    enabled,
   });
 }
 
@@ -242,6 +260,18 @@ export function postTransfer(body: TransferRequest, idempotencyKey: string): Pro
   });
 }
 
+export type CashMode = 'deposit' | 'withdrawal';
+export type CashRequest = DepositRequest & { mode: CashMode };
+
+// `mode` is part of the intent (same body on another endpoint is another intent) but not of the wire body.
+export function postCash({ mode, ...body }: CashRequest, idempotencyKey: string): Promise<ApiResult<TransactionResult>> {
+  return apiFetch<TransactionResult>(`/api/transactions/${mode === 'deposit' ? 'deposits' : 'withdrawals'}`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+    idempotencyKey,
+  });
+}
+
 export function postBatchTransfer(body: BatchTransferRequest, idempotencyKey: string): Promise<ApiResult<BatchTransferResult>> {
   return apiFetch<BatchTransferResult>('/api/transactions/transfers/batch', {
     method: 'POST',
@@ -254,7 +284,7 @@ export function postBatchTransfer(body: BatchTransferRequest, idempotencyKey: st
 export function useInvalidateMoney() {
   const queryClient = useQueryClient();
   return () => {
-    for (const queryKey of [queryKeys.myAccounts, ['account'], ['history'], ['reports']]) {
+    for (const queryKey of [queryKeys.myAccounts, ['account'], ['history'], ['reports'], ['transactions'], ['customer']]) {
       void queryClient.invalidateQueries({ queryKey });
     }
   };
