@@ -8,6 +8,9 @@ public sealed class ApiCollection : ICollectionFixture<FinancialTransferApiFacto
 
 public sealed class FinancialTransferApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public const string AdminEmail = "admin@test.local";
+    public const string AdminPassword = "Admin123!";
+
     private readonly PostgresFixture _postgres = new();
 
     public async ValueTask InitializeAsync()
@@ -23,9 +26,11 @@ public sealed class FinancialTransferApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:FinancialTransferDb", _postgres.ConnectionString);
         builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
         builder.UseSetting("Docs:Enabled", "true");
-        builder.UseSetting("Seed:AdminEmail", "admin@test.local");
-        builder.UseSetting("Seed:AdminPassword", "Admin123!");
+        builder.UseSetting("Seed:CreateAdmin", "true");
+        builder.UseSetting("Seed:AdminEmail", AdminEmail);
+        builder.UseSetting("Seed:AdminPassword", AdminPassword);
         builder.UseSetting("RateLimiting:PermitLimit", "10000");
+        builder.UseSetting("Jwt:SigningKey", "integration-tests-only-signing-key-0123456789abcdef");
     }
 
     public override async ValueTask DisposeAsync()

@@ -1,12 +1,21 @@
 using FinancialTransfer.Persistence.Context;
+using FinancialTransfer.Persistence.Seeding;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace FinancialTransfer.IntegrationTests.Infrastructure;
 
 public static class DatabaseReset
 {
+    // Truncates all data, then re-seeds the admin user (roles are kept).
+    public static async Task ResetAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        await TruncateAsync(services.GetRequiredService<FinancialTransferDbContext>(), cancellationToken);
+        await services.GetRequiredService<DatabaseSeeder>().SeedAsync(cancellationToken);
+    }
+
     // TRUNCATE, not DELETE: row-level immutability triggers reject DELETE
-    public static async Task ResetAsync(FinancialTransferDbContext dbContext, CancellationToken cancellationToken)
+    private static async Task TruncateAsync(FinancialTransferDbContext dbContext, CancellationToken cancellationToken)
     {
         var tables = await dbContext.Database
             .SqlQueryRaw<string>("""
