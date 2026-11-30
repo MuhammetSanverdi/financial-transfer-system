@@ -10,6 +10,8 @@ public class LedgerEntry : ImmutableEntity
     public EntryDirection Direction { get; private set; }
     public decimal Amount { get; private set; }
     public decimal BalanceAfter { get; private set; }
+    // Database-assigned; inserted under the account's row lock, so it follows the real balance order.
+    public long Sequence { get; private set; }
 
     protected LedgerEntry() { }
 

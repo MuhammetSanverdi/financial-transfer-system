@@ -103,6 +103,9 @@ public sealed class MoneyMovementProcessor(
                 return new ErrorDataResult<TransactionResultResponse>(ErrorType.NotFound, ResponseMessages.AccountNotFound);
             }
 
+            // Read after the lock, so created_at follows the order in which balances change.
+            now = timeProvider.GetUtcNow().UtcDateTime;
+            businessDate = businessCalendar.GetBusinessDate(now);
             var source = accounts.FirstOrDefault(a => a.Id == request.SourceAccountId);
             var target = accounts.FirstOrDefault(a => a.Id == request.TargetAccountId);
 
@@ -222,6 +225,9 @@ public sealed class MoneyMovementProcessor(
                 return new ErrorDataResult<BatchTransferResponse>(ErrorType.NotFound, ResponseMessages.AccountNotFound);
             }
 
+            // Read after the lock, so created_at follows the order in which balances change.
+            now = timeProvider.GetUtcNow().UtcDateTime;
+            businessDate = businessCalendar.GetBusinessDate(now);
             var source = accounts[request.SourceAccountId];
             var transactions = new List<FinancialTransaction>(request.Items.Count);
             if (CheckBatch(source, request.Items, accounts, totalAmount) is { } failureReason)
@@ -231,7 +237,6 @@ public sealed class MoneyMovementProcessor(
             }
             else
             {
-                var entries = new List<LedgerEntry>(request.Items.Count * 2);
                 foreach (var (targetAccountId, amount) in request.Items)
                 {
                     var target = accounts[targetAccountId];
@@ -241,10 +246,14 @@ public sealed class MoneyMovementProcessor(
 
                     source.Debit(amount, now);
                     target.Credit(amount, now);
-                    entries.Add(LedgerEntry.Create(source.Id, transaction.Id, EntryDirection.Debit, amount, source.Balance, now));
-                    entries.Add(LedgerEntry.Create(target.Id, transaction.Id, EntryDirection.Credit, amount, target.Balance, now));
                     transaction.Complete(now);
                     transactions.Add(transaction);
+                    await transactionRepository.AddAsync(transaction, cancellationToken);
+                    await transactionRepository.AddLedgerEntriesAsync([
+                        LedgerEntry.Create(source.Id, transaction.Id, EntryDirection.Debit, amount, source.Balance, now),
+                        LedgerEntry.Create(target.Id, transaction.Id, EntryDirection.Credit, amount, target.Balance, now)], cancellationToken);
+                    // One save per item: EF sorts the inserts of a single save by key, which would scramble the ledger sequence.
+                    await unitOfWork.SaveAsync(cancellationToken);
 
                     await dailySummaryRepository.UpsertAsync(new AccountDailySummaryDelta(target.Id, businessDate, TransactionType.Transfer,
                         target.Currency, InAmount: amount, OutAmount: 0m, CompletedCount: 0, FailedCount: 0, FailedAmount: 0m), cancellationToken);
@@ -253,8 +262,6 @@ public sealed class MoneyMovementProcessor(
                 // One summary write for the source: every item is a transfer it initiated.
                 await dailySummaryRepository.UpsertAsync(new AccountDailySummaryDelta(source.Id, businessDate, TransactionType.Transfer,
                     source.Currency, InAmount: 0m, OutAmount: totalAmount, CompletedCount: transactions.Count, FailedCount: 0, FailedAmount: 0m), cancellationToken);
-                await transactionRepository.AddRangeAsync(transactions, cancellationToken);
-                await transactionRepository.AddLedgerEntriesAsync(entries, cancellationToken);
                 batch.Complete(now);
             }
 

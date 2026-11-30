@@ -557,6 +557,13 @@ namespace FinancialTransfer.Persistence.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("direction");
 
+                    b.Property<long>("Sequence")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("sequence");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Sequence"));
+
                     b.Property<Guid>("TransactionId")
                         .HasColumnType("uuid")
                         .HasColumnName("transaction_id");
@@ -566,6 +573,9 @@ namespace FinancialTransfer.Persistence.Migrations
 
                     b.HasIndex("TransactionId")
                         .HasDatabaseName("ix_ledger_entries_transaction_id");
+
+                    b.HasIndex("AccountId", "Sequence")
+                        .HasDatabaseName("ix_ledger_entries_account_id_sequence");
 
                     b.HasIndex("AccountId", "CreatedAt", "Id")
                         .HasDatabaseName("ix_ledger_entries_account_id_created_at_id");

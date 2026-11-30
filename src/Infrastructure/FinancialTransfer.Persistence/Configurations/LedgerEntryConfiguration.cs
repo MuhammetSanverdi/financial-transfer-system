@@ -14,7 +14,10 @@ public sealed class LedgerEntryConfiguration : IEntityTypeConfiguration<LedgerEn
         builder.Property(e => e.Amount).HasPrecision(19, 4);
         builder.Property(e => e.BalanceAfter).HasPrecision(19, 4);
 
+        builder.Property(e => e.Sequence).UseIdentityAlwaysColumn();
+
         builder.HasIndex(e => new { e.AccountId, e.CreatedAt, e.Id });
+        builder.HasIndex(e => new { e.AccountId, e.Sequence });
         builder.HasIndex(e => e.TransactionId);
 
         builder.HasOne<Account>().WithMany().HasForeignKey(e => e.AccountId).OnDelete(DeleteBehavior.Restrict);
