@@ -23,7 +23,8 @@ public sealed class FinancialTransferApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("ConnectionStrings:FinancialTransferDb", _postgres.ConnectionString);
+        // Room for the concurrency tests' parallel requests.
+        builder.UseSetting("ConnectionStrings:FinancialTransferDb", $"{_postgres.ConnectionString};Maximum Pool Size=100");
         builder.UseSetting("Database:ApplyMigrationsOnStartup", "true");
         builder.UseSetting("Docs:Enabled", "true");
         builder.UseSetting("Seed:CreateAdmin", "true");
