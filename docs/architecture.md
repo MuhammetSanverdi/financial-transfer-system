@@ -1,8 +1,19 @@
 # Architecture & Decisions
 
-Short decision log. Each entry: what we chose, why, and what we rejected.
+How the backend is built and why. Each section states what we chose, why, and what we rejected. The API is described
+in [api.md](api.md); the load test in [tests/Load/README.md](../tests/Load/README.md).
 
-## Solution layout
+## Layers and dependency rule
+
+```mermaid
+flowchart LR
+    WebAPI["WebAPI<br/>controllers, filters, exception handler"] --> Application
+    WebAPI --> Persistence
+    WebAPI --> Infrastructure
+    Persistence["Persistence<br/>EF Core, repositories, migrations, seeding"] --> Application
+    Infrastructure["Infrastructure<br/>JWT, Identity, current user, calendar"] --> Application
+    Application["Application<br/>CQRS handlers, validators, decorators, ports"] --> Domain["Domain<br/>entities, enums, domain services"]
+```
 
 - `src/Core` (Domain, Application), `src/Infrastructure` (Persistence, Infrastructure), `src/Presentation` (WebAPI), `tests/`.
 - Dependency rule: Domain ← Application ← Persistence/Infrastructure ← WebAPI. Inner layers never reference outer ones.
@@ -10,23 +21,22 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   (net10.0, nullable, warnings as errors) live in `Directory.Build.props`.
 - Rejected: a separate Mapper project. Mapping is an application concern; Mapster lives in `Application/Mapping`.
 
-## Domain
+## Conventions
 
-- Rich entities: `Account.Debit/Credit` enforce balance, status and currency rules; `CheckDebit/CheckCredit` return a
-  failure reason instead of throwing, so a failed attempt can be recorded as a `Failed` transaction.
-- Money is `decimal` (`numeric(19,4)` in PostgreSQL). Floating point types are never used for amounts.
-- Ids are `Guid.CreateVersion7()`: time-ordered, so B-tree inserts stay append-like (better than random v4).
-- Ledger: every balance change writes an immutable `LedgerEntry` (Debit = money out, Credit = money in, with
-  `BalanceAfter`). `accounts.balance` is the fast read value; the ledger is the audit trail and lets us verify
-  `balance == Σ credits − Σ debits`. Deposits/withdrawals are single-sided (no system "cash" account) to avoid a
-  hot row that every deposit would lock.
-- Account numbers: 16 digits with a Luhn check digit, so typos are rejected before hitting the database.
-- Transaction numbers: `FT` + business date + 10 Crockford base32 chars (no I/L/O/U), generated with a CSPRNG;
-  uniqueness is also enforced by a unique index.
-- Domain guards (`ArgumentException.ThrowIfNullOrWhiteSpace`, positive amounts) catch programmer errors; user-facing
-  validation (lengths, formats) lives in FluentValidation validators.
+- Project and namespace layout `FinancialTransfer.{Project}.{Folder}`; each outer project exposes one `ServiceRegistration`
+  (`AddApplication`, `AddPersistence`, `AddInfrastructureServices`) so `Program.cs` stays a list of calls.
+- Feature folders: `Features/Commands/{Name}/{Name}CommandRequest|CommandHandler|CommandResponse.cs`, the same with
+  `Query` for reads; validators in `Validations/{RequestType}Validator.cs`. One use case = one folder.
+- `sealed` classes, primary constructors, `sealed record` for requests and responses, file-scoped namespaces.
+- Every async method ends in `Async` and passes its `CancellationToken` down to EF and Npgsql.
+- User-facing messages are constants in `Application/Constants/ResponseMessages.cs` and `ValidationMessages.cs`.
+- Ids `Guid.CreateVersion7()`, money `decimal`, time `DateTime` UTC from `TimeProvider`.
+- Tests: `Scenario_Condition_ExpectedResult`; unit tests (xUnit v3, Shouldly, NSubstitute) and integration tests against a
+  real PostgreSQL in Testcontainers.
+- Deliberately not used: MediatR, AutoMapper, FluentAssertions, Newtonsoft.Json, Swashbuckle, Respawn (each has a built-in or
+  simpler replacement; MediatR and AutoMapper are also commercial now).
 
-## Application
+## Application: CQRS without MediatR
 
 - CQRS with in-house `ICommand/IQuery` + handlers. Rejected MediatR: commercial license since v13 and the extra
   indirection is not needed. Handlers are injected directly into controllers.
@@ -44,6 +54,134 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   rows arrive.
 - Options (`Transactions`, `Reporting`) are validated at startup (`ValidateOnStart`), so bad configuration fails
   fast instead of on the first request.
+
+## Domain
+
+- Rich entities: `Account.Debit/Credit` enforce balance, status and currency rules; `CheckDebit/CheckCredit` return a
+  failure reason instead of throwing, so a failed attempt can be recorded as a `Failed` transaction.
+- Money is `decimal` (`numeric(19,4)` in PostgreSQL). Floating point types are never used for amounts.
+- Ids are `Guid.CreateVersion7()`: time-ordered, so B-tree inserts stay append-like (better than random v4).
+- Ledger: every balance change writes an immutable `LedgerEntry` (Debit = money out, Credit = money in, with
+  `BalanceAfter`). `accounts.balance` is the fast read value; the ledger is the audit trail and lets us verify
+  `balance == Σ credits − Σ debits`. Deposits/withdrawals are single-sided (no system "cash" account) to avoid a
+  hot row that every deposit would lock.
+- Account numbers: 16 digits with a Luhn check digit, so typos are rejected before hitting the database.
+- Transaction numbers: `FT` + business date + 10 Crockford base32 chars (no I/L/O/U), generated with a CSPRNG;
+  uniqueness is also enforced by a unique index.
+- Domain guards (`ArgumentException.ThrowIfNullOrWhiteSpace`, positive amounts) catch programmer errors; user-facing
+  validation (lengths, formats) lives in FluentValidation validators.
+
+## Data model
+
+Generated from the EF Core configurations (snake_case tables; Identity tables other than users are omitted).
+Enums are stored as integers except `currency` (`varchar(3)`).
+
+```mermaid
+erDiagram
+    asp_net_users ||--o| customers : "app_user_id (unique)"
+    asp_net_users ||--o{ refresh_tokens : user_id
+    customers ||--o{ accounts : customer_id
+    accounts ||--o{ financial_transactions : "source_account_id (null for deposits)"
+    accounts ||--o{ financial_transactions : "target_account_id (null for withdrawals)"
+    accounts ||--o{ ledger_entries : account_id
+    accounts ||--o{ account_daily_summaries : account_id
+    accounts ||--o{ transfer_batches : source_account_id
+    transfer_batches |o--o{ financial_transactions : batch_id
+    financial_transactions ||--o{ ledger_entries : transaction_id
+
+    asp_net_users {
+        uuid id PK
+        varchar email
+        text password_hash
+        boolean must_change_password
+        uuid customer_id "lookup column, no FK"
+        int access_failed_count
+        timestamptz lockout_end
+    }
+    refresh_tokens {
+        uuid id PK
+        uuid user_id FK
+        varchar token_hash UK "SHA-256"
+        varchar replaced_by_token_hash
+        timestamptz expires_at
+        timestamptz revoked_at
+    }
+    customers {
+        uuid id PK
+        uuid app_user_id FK
+        varchar first_name
+        varchar last_name
+        varchar identity_number UK
+        varchar email UK
+        varchar phone_number
+        int data_status
+    }
+    accounts {
+        uuid id PK
+        uuid customer_id FK
+        char account_number UK "16 digits, Luhn"
+        varchar name
+        varchar currency
+        numeric balance "numeric(19,4), CHECK >= 0"
+        int status "Active / Passive"
+        xid xmin "optimistic concurrency token"
+    }
+    financial_transactions {
+        uuid id PK
+        varchar transaction_number UK
+        int type "Deposit / Withdrawal / Transfer"
+        int status "Pending / Completed / Failed"
+        uuid source_account_id FK
+        uuid target_account_id FK
+        uuid batch_id FK
+        numeric amount "CHECK > 0"
+        varchar currency
+        int failure_reason
+        uuid initiated_by_user_id
+        varchar idempotency_key "unique per user when not null"
+        varchar request_hash "SHA-256"
+        timestamptz created_at
+        timestamptz completed_at
+    }
+    ledger_entries {
+        uuid id PK
+        bigint sequence "identity, insert order"
+        uuid account_id FK
+        uuid transaction_id FK
+        int direction "Debit / Credit"
+        numeric amount "CHECK > 0"
+        numeric balance_after
+        timestamptz created_at
+    }
+    transfer_batches {
+        uuid id PK
+        uuid source_account_id FK
+        numeric total_amount
+        int item_count
+        int status
+        varchar failure_reason
+        uuid initiated_by_user_id
+        varchar idempotency_key "unique per user"
+        varchar request_hash
+    }
+    account_daily_summaries {
+        uuid account_id PK
+        date date PK "business date"
+        int type PK
+        varchar currency
+        int completed_count
+        numeric completed_in_amount
+        numeric completed_out_amount
+        int failed_count
+        numeric failed_amount
+    }
+```
+
+- `accounts.balance` is the current value; `ledger_entries` is the append-only audit trail. Invariant:
+  `balance = Σ credits − Σ debits` per account (checked by the integration tests and the load test).
+- A transfer is one `financial_transactions` row and two ledger entries; a deposit or withdrawal has one.
+  A `Failed` transaction has no ledger entries.
+- `account_daily_summaries` is a write-time aggregate for reports (see Reports).
 
 ## Persistence
 
@@ -66,92 +204,62 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   triggers, constraints, locking and `xmin` only exist in the real database. Rejected: Respawn — tables are
   reset with `TRUNCATE` (row triggers block `DELETE`).
 
-## API host
+## Indexing
 
-- Controllers return `Result` objects; `ApiControllerBase` + `ResultHttpMapper` turn them into HTTP responses.
-  Failures become RFC 9457 `ProblemDetails` with a stable `code` and the `traceId`, so the client and the logs
-  can be correlated.
-- `GlobalExceptionHandler` (`IExceptionHandler`) is the only place that catches unexpected exceptions: 500 with a
-  generic message (no stack traces to clients), 400 for malformed requests, and 499 without a body when the
-  client disconnects (logged at Information — not a server error).
-- Serilog request logging sits outside the exception handler, so each request is logged once with its final status.
-- OpenAPI uses the built-in `Microsoft.AspNetCore.OpenApi` + Scalar UI. Rejected: Swashbuckle (no longer in the
-  ASP.NET Core template). `docs/openapi.json` is exported from the running app (no build-time generation).
-- Docs UI, CORS origins and auto-migration are configuration flags; production defaults are the safe ones
-  (docs off, migrations off, no connection string in the committed base `appsettings.json`).
-- Business dates use `Europe/Istanbul` through `IBusinessCalendar`; time comes from `TimeProvider`, so tests
-  can freeze the clock.
+Every index exists for a specific query; none is "just in case".
 
-## Authentication & authorization
+| Index | Serves |
+|---|---|
+| `accounts (account_number)` unique | Transfer target and lookup by number; uniqueness of generated numbers |
+| `accounts (customer_id)` | `GET /api/accounts/me`, a customer's accounts, report scoping |
+| `customers (email)`, `(identity_number)`, `(app_user_id)` unique | Duplicate checks, login → customer |
+| `customers (last_name, first_name)` | Admin customer list sorting and prefix search |
+| `financial_transactions (source_account_id, created_at, id)` and `(target_account_id, created_at, id)` | Account history keyset paging, sorted by time: one per `UNION ALL` branch |
+| `financial_transactions (source_account_id, amount, id)` and `(target_account_id, amount, id)` | The same, sorted by amount |
+| `financial_transactions (created_at, id)` | Admin `GET /api/transactions` keyset paging |
+| `financial_transactions (status, created_at)`, `(type, created_at)` | Admin filters by status or type over a date range |
+| `financial_transactions (transaction_number)` unique | `GET /api/transactions/{transactionNumber}` |
+| `financial_transactions (initiated_by_user_id, idempotency_key)` unique, partial (`key IS NOT NULL`) | Idempotency lookup and the race guard; batch items (no key) are excluded |
+| `financial_transactions (batch_id)` | Loading a batch's items for a replay |
+| `transfer_batches (initiated_by_user_id, idempotency_key)` unique | Batch idempotency |
+| `ledger_entries (account_id, sequence)` | Statement lines in real balance order; opening balance = last entry before the range |
+| `ledger_entries (account_id, created_at, id)` | Date bounds of the statement range |
+| `ledger_entries (transaction_id)` | Ledger entries of a transaction (detail endpoint) |
+| `account_daily_summaries (account_id, date, type)` primary key | Upsert target (`ON CONFLICT`) and per-account report ranges |
+| `refresh_tokens (token_hash)` unique | Refresh and logout lookups |
 
-- ASP.NET Core Identity (`AddIdentityCore` + EF stores) for users, roles, password hashing and lockout
-  (5 failures → 15 min). Password rules: 8+ chars, upper, lower, digit, symbol; email is unique. The minimum
-  length lives in `PasswordRules.MinLength`, shared by the validator and the Identity options.
-- Access token: JWT (HS256, 15 min) with short claims `sub`, `email`, `role`, `customer_id`, `pwd_change`.
-  JwtBearer runs with `MapInboundClaims = false` and `NameClaimType = sub`, `RoleClaimType = role`, so the claim
-  names are the same at issue time, in `CurrentUserService` and in `[Authorize(Roles/Policy)]`.
-- Refresh token: 512 random bits, sent only in the `ft_refresh` cookie (HttpOnly, Secure, SameSite=Strict,
-  Path=`/api/auth`), stored only as a SHA-256 hash. Rejected: refresh token in the JSON body / localStorage
-  (readable by XSS). A fast hash is enough because the token is random, not a password.
-- Rotation: each refresh revokes the presented token (`ReplacedByTokenHash`) and issues a new one. Presenting
-  a *rotated* token again (`ReplacedByTokenHash` set) is treated as theft and revokes every token of the user.
-  A token revoked by logout or a password change just returns 401: it is not evidence of replay, and revoking
-  the family there would also log out the session that just changed the password.
-- Parallel refreshes of the same token: the revoke is an atomic conditional
-  `UPDATE ... WHERE id = @id AND revoked_at IS NULL` (`TryRevokeAsync`), a compare-and-swap. Only the request that
-  flips `revoked_at` from NULL gets new tokens; the other gets 401. Rejected: an EF concurrency token, which made
-  the Application layer catch an EF exception type.
-- Login and refresh handle their own transaction (`IHandlesOwnTransaction`): the failed-attempt counter and the
-  family revocation must be committed even though the result is a failure.
-- Login failures always return the same 401 message, whether the email exists or not.
-- Secure by default: `MapControllers().RequireAuthorization()` makes every action require a valid token unless it is
-  `[AllowAnonymous]` (login, refresh, logout). `/health` and the docs are not controllers and stay public; unknown
-  routes return a normal 404. Policies `AdminOnly`, `CustomerOnly`.
-- A global MVC filter blocks tokens with `pwd_change=true` (403, `code = passwordChangeRequired`) except on
-  actions marked `[AllowWhenPasswordChangeRequired]` (`me`, `change-password`, `logout`).
-- Rate limit `auth`: built-in fixed window, 10 requests/minute per client IP on login/refresh/change-password,
-  429 on reject.
-- Failed `IdentityResult`s are never ignored: a failed profile update throws (the command transaction rolls the
-  password change back with it); a failed lockout-counter update is logged and the login result stays the same.
-- Roles `Admin`/`Customer` are reference data seeded with `HasData` in a migration, so they exist however the
-  migrations are applied (startup, `dotnet ef database update`, bundle). The admin user needs a configured password,
-  so it is created at startup by an idempotent seeder under its own flag `Seed:CreateAdmin`, independent of
-  `Database:ApplyMigrationsOnStartup`. The JWT signing key is validated at startup (≥ 32 bytes) and is never in the
-  committed base `appsettings.json`.
+The trade-off: `financial_transactions` has ten secondary indexes, so each insert updates eleven B-trees (with the primary key). Writes are one row per
+movement, reads (history pages) are far more frequent, and v7 ids keep inserts append-like.
 
-## Customers
+## Concurrency strategy
 
-- Admin-only feature. Creating a customer also creates its Identity login (`MustChangePassword = true`) inside the
-  same DB transaction (`TransactionDecorator`), because Identity uses the same `DbContext`: if the Identity user
-  cannot be created, no customer row remains. An email change updates the login email in the same transaction.
-- Uniqueness is checked in the handler for a friendly 409, but the unique indexes are the real guarantee: a
-  concurrent duplicate that slips past the check hits PostgreSQL `23505`, which `GlobalExceptionHandler` maps to 409.
-- Search is an `ILIKE` prefix match (user input escaped) projected straight to the list DTO in SQL; the customer
-  list uses offset paging (small, admin-only, needs page numbers).
-- The forced-password-change filter skips `[AllowAnonymous]` endpoints: `[AllowAnonymous]` skips authorization,
-  not authentication, so a stale token would otherwise block login.
+Three approaches were considered for money movement:
 
-## Accounts
+| | Approach | Trade-off |
+|---|---|---|
+| **A (chosen)** | Synchronous, one DB transaction, pessimistic row locks taken in a fixed order | Always consistent, simple, provable with tests; requests on the same hot account run one after another |
+| B | Optimistic concurrency only (row version + retry) | Fast with little contention; under contention most attempts fail and retry (retry storms on hot balances) |
+| C | Asynchronous: API stores `Pending` + outbox/queue, a worker settles it, the client polls | Higher ceiling and real "pending" semantics; needs a worker, outbox, polling and eventual consistency |
 
-- Ownership is checked in one place (`AccountAccessGuard`): admins see every account, customers only their own.
-  A foreign account returns 404, not 403, so account ids cannot be probed.
-- `LockForUpdateAsync` runs `SELECT … ORDER BY id FOR NO KEY UPDATE` inside the caller's transaction (pessimistic
-  lock for money movement; ordering by id prevents deadlocks). It selects `xmin` explicitly because `*` skips system
-  columns. `NO KEY UPDATE`, not `FOR UPDATE`: inserting a row with a foreign key to the account (the `Pending`
-  transaction) takes `FOR KEY SHARE` on it, and upgrading that to `FOR UPDATE` deadlocked under parallel load
-  (found by the concurrency tests). `NO KEY UPDATE` is what a plain balance `UPDATE` takes anyway; it still
-  excludes other movers and status changes.
-- The status change takes the same row lock, so it queues behind in-flight money movements and every later one
-  sees the new status. It used to rely on `xmin` alone, but on an account with steady traffic the deactivation then
-  always lost with 409 (found by the concurrency tests): an admin could not freeze a busy account.
-- Updates that don't lock are protected by the `xmin` row version: a concurrent change makes `SaveChanges` throw
-  `DbUpdateConcurrencyException`, mapped to 409.
-- Account numbers: generate, check unused, up to 3 tries; the unique index is the final guard. Catching a unique
-  violation and retrying inside the same transaction is impossible in PostgreSQL (the transaction is aborted).
-- Account lookup (for choosing a transfer target) returns only the masked holder name, currency and active flag,
-  and is rate limited per user (30/min) against enumeration.
+What A looks like in practice, layer by layer:
 
-## Money movement
+1. **Row locks, ordered by id.** `SELECT … WHERE id IN (…) ORDER BY id FOR NO KEY UPDATE` locks every account a movement
+   touches (a batch locks its source and all targets in one statement). Two transfers A→B and B→A both lock the lower id
+   first, so they queue instead of deadlocking. `NO KEY UPDATE` instead of `FOR UPDATE`, see Accounts.
+2. **Checks on the locked rows.** Balance, status and currency are checked after the lock, so no other movement can
+   change them between check and write. Locks are held only for this short, I/O-free section.
+3. **`xmin` optimistic token** for the updates that do not lock (customer and account edits): a concurrent change makes
+   `SaveChanges` fail with 409 instead of silently overwriting.
+4. **Idempotency** through a unique index on `(user, idempotency_key)`, not an in-memory check, so it also holds across
+   parallel requests and several API instances.
+5. **Database guards:** `balance >= 0` and `amount > 0` check constraints, and immutability triggers on
+   `ledger_entries`, `financial_transactions` and `transfer_batches`. Even a bug or a manual SQL session cannot overdraw
+   an account or rewrite history.
+
+Rejected as well: `SERIALIZABLE` isolation (the same contention shows up as serialization failures that must be retried);
+application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a second instance or a manual SQL session.
+
+### Money movement
 
 - Deposit, withdrawal and transfer share one `MoneyMovementProcessor`; handlers only authorize (deposit/withdrawal:
   admin any account, customer own; transfer: customers only, own source, target by account number) and then call it.
@@ -183,7 +291,7 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
 - Rejected: optimistic concurrency only (retries under contention on hot accounts); a serializable isolation level
   (retry storms); a separate idempotency table (the unique index on the transaction row is enough).
 
-## Batch transfer
+### Batch transfer
 
 - `POST /api/transactions/transfers/batch` (customers only, `money` rate limit): one own source account pays up to
   `Transactions:MaxBatchSize` (default 100) distinct target account numbers, all or nothing. The validator checks the
@@ -207,7 +315,7 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
 - Rejected: a separate transaction per item (partial batches); a second database transaction to record the failure
   (unneeded, since nothing is written before the checks pass); locking accounts one by one (deadlock risk).
 
-## Concurrency proof
+### Concurrency proof
 
 - `ConcurrencyTests` fire parallel requests through a shared `HttpClient` per user (`Task.WhenAll`) against the real PostgreSQL;
   the test connection string allows `Maximum Pool Size=100`.
@@ -219,6 +327,48 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
 - Deposits racing a deactivation: every 201 has its ledger entry, every 422 is `AccountPassive`, the account ends
   `Passive`.
 - Every test checks `balance == SUM(credit) - SUM(debit)` of the account's ledger entries.
+
+### Load test findings
+
+- 200 virtual users doing random transfers between five demo accounts: 0 errors, no deadlocks, money conserved, every
+  balance equal to its ledger. p95 latency is 1.42 s at 200 VUs and 161 ms at 20 VUs: the extra time is queueing for
+  the row locks of five hot accounts, which is the cost of Approach A on a worst-case workload.
+- Npgsql's default pool (100) equals PostgreSQL's default `max_connections` (100). Under load the API held all of them,
+  and one extra client (`psql`) made 75 % of the requests fail with `53300 too many clients` (500). The compose
+  connection string now sets `Maximum Pool Size=50`: room for other clients and, with fewer connections contending for
+  the same rows, higher throughput (178 → 278 RPS) and lower p95 (3.6 s → 1.42 s).
+
+## Accounts
+
+- Ownership is checked in one place (`AccountAccessGuard`): admins see every account, customers only their own.
+  A foreign account returns 404, not 403, so account ids cannot be probed.
+- `LockForUpdateAsync` runs `SELECT … ORDER BY id FOR NO KEY UPDATE` inside the caller's transaction (pessimistic
+  lock for money movement; ordering by id prevents deadlocks). It selects `xmin` explicitly because `*` skips system
+  columns. `NO KEY UPDATE`, not `FOR UPDATE`: inserting a row with a foreign key to the account (the `Pending`
+  transaction) takes `FOR KEY SHARE` on it, and upgrading that to `FOR UPDATE` deadlocked under parallel load
+  (found by the concurrency tests). `NO KEY UPDATE` is what a plain balance `UPDATE` takes anyway; it still
+  excludes other movers and status changes.
+- The status change takes the same row lock, so it queues behind in-flight money movements and every later one
+  sees the new status. It used to rely on `xmin` alone, but on an account with steady traffic the deactivation then
+  always lost with 409 (found by the concurrency tests): an admin could not freeze a busy account.
+- Updates that don't lock are protected by the `xmin` row version: a concurrent change makes `SaveChanges` throw
+  `DbUpdateConcurrencyException`, mapped to 409.
+- Account numbers: generate, check unused, up to 3 tries; the unique index is the final guard. Catching a unique
+  violation and retrying inside the same transaction is impossible in PostgreSQL (the transaction is aborted).
+- Account lookup (for choosing a transfer target) returns only the masked holder name, currency and active flag,
+  and is rate limited per user (30/min) against enumeration.
+
+## Customers
+
+- Admin-only feature. Creating a customer also creates its Identity login (`MustChangePassword = true`) inside the
+  same DB transaction (`TransactionDecorator`), because Identity uses the same `DbContext`: if the Identity user
+  cannot be created, no customer row remains. An email change updates the login email in the same transaction.
+- Uniqueness is checked in the handler for a friendly 409, but the unique indexes are the real guarantee: a
+  concurrent duplicate that slips past the check hits PostgreSQL `23505`, which `GlobalExceptionHandler` maps to 409.
+- Search is an `ILIKE` prefix match (user input escaped) projected straight to the list DTO in SQL; the customer
+  list uses offset paging (small, admin-only, needs page numbers).
+- The forced-password-change filter skips `[AllowAnonymous]` endpoints: `[AllowAnonymous]` skips authorization,
+  not authentication, so a stale token would otherwise block login.
 
 ## History
 
@@ -272,6 +422,59 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   full query string and by the user's `sub`, so one user's report is never served to another. The cache is per instance
   (in memory); reports may be up to the cache lifetime stale.
 
+## API host & error model
+
+- Controllers return `Result` objects; `ApiControllerBase` + `ResultHttpMapper` turn them into HTTP responses.
+  Failures become RFC 9457 `ProblemDetails` with a stable `code` and the `traceId`, so the client and the logs
+  can be correlated.
+- `GlobalExceptionHandler` (`IExceptionHandler`) is the only place that catches unexpected exceptions: 500 with a
+  generic message (no stack traces to clients), 400 for malformed requests, and 499 without a body when the
+  client disconnects (logged at Information — not a server error).
+- Serilog request logging sits outside the exception handler, so each request is logged once with its final status.
+- OpenAPI uses the built-in `Microsoft.AspNetCore.OpenApi` + Scalar UI. Rejected: Swashbuckle (no longer in the
+  ASP.NET Core template). `docs/openapi.json` is exported from the running app (no build-time generation).
+- Docs UI, CORS origins and auto-migration are configuration flags; production defaults are the safe ones
+  (docs off, migrations off, no connection string in the committed base `appsettings.json`).
+- Business dates use `Europe/Istanbul` through `IBusinessCalendar`; time comes from `TimeProvider`, so tests
+  can freeze the clock.
+
+## Security: authentication & authorization
+
+- ASP.NET Core Identity (`AddIdentityCore` + EF stores) for users, roles, password hashing and lockout
+  (5 failures → 15 min). Password rules: 8+ chars, upper, lower, digit, symbol; email is unique. The minimum
+  length lives in `PasswordRules.MinLength`, shared by the validator and the Identity options.
+- Access token: JWT (HS256, 15 min) with short claims `sub`, `email`, `role`, `customer_id`, `pwd_change`.
+  JwtBearer runs with `MapInboundClaims = false` and `NameClaimType = sub`, `RoleClaimType = role`, so the claim
+  names are the same at issue time, in `CurrentUserService` and in `[Authorize(Roles/Policy)]`.
+- Refresh token: 512 random bits, sent only in the `ft_refresh` cookie (HttpOnly, Secure, SameSite=Strict,
+  Path=`/api/auth`), stored only as a SHA-256 hash. Rejected: refresh token in the JSON body / localStorage
+  (readable by XSS). A fast hash is enough because the token is random, not a password.
+- Rotation: each refresh revokes the presented token (`ReplacedByTokenHash`) and issues a new one. Presenting
+  a *rotated* token again (`ReplacedByTokenHash` set) is treated as theft and revokes every token of the user.
+  A token revoked by logout or a password change just returns 401: it is not evidence of replay, and revoking
+  the family there would also log out the session that just changed the password.
+- Parallel refreshes of the same token: the revoke is an atomic conditional
+  `UPDATE ... WHERE id = @id AND revoked_at IS NULL` (`TryRevokeAsync`), a compare-and-swap. Only the request that
+  flips `revoked_at` from NULL gets new tokens; the other gets 401. Rejected: an EF concurrency token, which made
+  the Application layer catch an EF exception type.
+- Login and refresh handle their own transaction (`IHandlesOwnTransaction`): the failed-attempt counter and the
+  family revocation must be committed even though the result is a failure.
+- Login failures always return the same 401 message, whether the email exists or not.
+- Secure by default: `MapControllers().RequireAuthorization()` makes every action require a valid token unless it is
+  `[AllowAnonymous]` (login, refresh, logout). `/health` and the docs are not controllers and stay public; unknown
+  routes return a normal 404. Policies `AdminOnly`, `CustomerOnly`.
+- A global MVC filter blocks tokens with `pwd_change=true` (403, `code = passwordChangeRequired`) except on
+  actions marked `[AllowWhenPasswordChangeRequired]` (`me`, `change-password`, `logout`).
+- Rate limit `auth`: built-in fixed window, 10 requests/minute per client IP on login/refresh/change-password,
+  429 on reject.
+- Failed `IdentityResult`s are never ignored: a failed profile update throws (the command transaction rolls the
+  password change back with it); a failed lockout-counter update is logged and the login result stays the same.
+- Roles `Admin`/`Customer` are reference data seeded with `HasData` in a migration, so they exist however the
+  migrations are applied (startup, `dotnet ef database update`, bundle). The admin user needs a configured password,
+  so it is created at startup by an idempotent seeder under its own flag `Seed:CreateAdmin`, independent of
+  `Database:ApplyMigrationsOnStartup`. The JWT signing key is validated at startup (≥ 32 bytes) and is never in the
+  committed base `appsettings.json`.
+
 ## Running with Docker
 
 - **Image.** Multi-stage build with the repository root as context; the csproj files and `Directory.*.props` are copied
@@ -292,3 +495,25 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   stays and the guard then skips the seed, so a failed demo seed is fixed by resetting the volume (`docker compose down -v`).
   Rejected: raw SQL inserts (would bypass the ledger, summaries and the immutability rules) and seeding over HTTP
   (rate limits, slower, needs a running server).
+
+## Scaling path
+
+Measured limit today (see [tests/Load/README.md](../tests/Load/README.md)): with all traffic on five hot accounts,
+throughput is bounded by row-lock waits, not by CPU; with traffic spread over many accounts, transfers rarely wait for
+each other. The API is stateless apart from the in-memory output cache and rate-limit counters, so the next steps are:
+
+1. **More API instances** behind a load balancer. Needed first: a shared rate-limit store and output cache (Redis), Data
+   Protection keys in a shared store, migrations as a deployment step (`dotnet ef migrations bundle`), and a pool size per
+   instance that keeps `instances × Maximum Pool Size` below PostgreSQL's `max_connections` (or PgBouncer in
+   transaction mode in front of it).
+2. **Read replicas** for history, export and reports (they tolerate a little lag); money movement and idempotency
+   lookups stay on the primary.
+3. **Asynchronous processing (Approach C) with a transactional outbox.** The API writes the `Pending` transaction and an
+   outbox row in one transaction and returns `202`; a worker settles it with the same lock-check-write code and publishes
+   the result. Hot accounts then queue in the broker instead of holding HTTP requests and connections.
+4. **Monthly partitioning** of `financial_transactions` and `ledger_entries` by `created_at`: old partitions become
+   read-only and can be archived; recent queries touch one or two partitions. Needs the partition key in the primary key
+   and in the unique indexes (idempotency), so it is a deliberate migration, not a flag.
+5. **Summaries for system-wide reports.** The primary key of `account_daily_summaries` starts with `account_id`; an
+   admin report over all accounts reads every summary row in the range. A `(date)` index or a per-day system total
+   table would be the next step when that table grows.
