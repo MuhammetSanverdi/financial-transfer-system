@@ -374,6 +374,22 @@ namespace FinancialTransfer.Persistence.Migrations
                         .HasDatabaseName("RoleNameIndex");
 
                     b.ToTable("asp_net_roles", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("019ad5a0-0000-7000-8000-000000000001"),
+                            ConcurrencyStamp = "a1f0c3d2-0000-4000-8000-000000000001",
+                            Name = "Admin",
+                            NormalizedName = "ADMIN"
+                        },
+                        new
+                        {
+                            Id = new Guid("019ad5a0-0000-7000-8000-000000000002"),
+                            ConcurrencyStamp = "a1f0c3d2-0000-4000-8000-000000000002",
+                            Name = "Customer",
+                            NormalizedName = "CUSTOMER"
+                        });
                 });
 
             modelBuilder.Entity("FinancialTransfer.Domain.Concrete.Identity.AppUser", b =>
@@ -486,6 +502,7 @@ namespace FinancialTransfer.Persistence.Migrations
                         .HasColumnName("replaced_by_token_hash");
 
                     b.Property<DateTime?>("RevokedAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
 

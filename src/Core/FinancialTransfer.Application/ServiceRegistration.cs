@@ -4,6 +4,7 @@ using FinancialTransfer.Application.Abstractions;
 using FinancialTransfer.Application.Behaviors;
 using FinancialTransfer.Application.Mapping;
 using FinancialTransfer.Application.Options;
+using FinancialTransfer.Application.Services.Auth;
 using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +39,7 @@ public static class ServiceRegistration
 
         services.AddSingleton(MapsterConfig.Create());
         services.AddSingleton<IMapper, Mapper>();
+        services.AddScoped<AuthTokenIssuer>();
 
         return services;
     }

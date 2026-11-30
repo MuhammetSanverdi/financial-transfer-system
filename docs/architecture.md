@@ -73,8 +73,38 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   client disconnects (logged at Information — not a server error).
 - Serilog request logging sits outside the exception handler, so each request is logged once with its final status.
 - OpenAPI uses the built-in `Microsoft.AspNetCore.OpenApi` + Scalar UI. Rejected: Swashbuckle (no longer in the
-  ASP.NET Core template). The document is also generated at build time to `docs/openapi.json`.
+  ASP.NET Core template). `docs/openapi.json` is exported from the running app (no build-time generation).
 - Docs UI, CORS origins and auto-migration are configuration flags; production defaults are the safe ones
   (docs off, migrations off, no connection string in the committed base `appsettings.json`).
 - Business dates use `Europe/Istanbul` through `IBusinessCalendar`; time comes from `TimeProvider`, so tests
   can freeze the clock.
+
+## Authentication & authorization
+
+- ASP.NET Core Identity (`AddIdentityCore` + EF stores) for users, roles, password hashing and lockout
+  (5 failures → 15 min). Password rules: 8+ chars, upper, lower, digit, symbol; email is unique.
+- Access token: JWT (HS256, 15 min) with short claims `sub`, `email`, `role`, `customer_id`, `pwd_change`.
+  JwtBearer runs with `MapInboundClaims = false` and `NameClaimType = sub`, `RoleClaimType = role`, so the claim
+  names are the same at issue time, in `CurrentUserService` and in `[Authorize(Roles/Policy)]`.
+- Refresh token: 512 random bits, sent only in the `ft_refresh` cookie (HttpOnly, Secure, SameSite=Strict,
+  Path=`/api/auth`), stored only as a SHA-256 hash. Rejected: refresh token in the JSON body / localStorage
+  (readable by XSS). A fast hash is enough because the token is random, not a password.
+- Rotation: each refresh revokes the presented token (`ReplacedByTokenHash`) and issues a new one. Presenting
+  a *rotated* token again (`ReplacedByTokenHash` set) is treated as theft and revokes every token of the user.
+  A token revoked by logout or a password change just returns 401: it is not evidence of replay, and revoking
+  the family there would also log out the session that just changed the password. `revoked_at` is a
+  concurrency token, so two parallel refreshes of the same token cannot both succeed.
+- Login and refresh handle their own transaction (`IHandlesOwnTransaction`): the failed-attempt counter and the
+  family revocation must be committed even though the result is a failure.
+- Login failures always return the same 401 message, whether the email exists or not.
+- Secure by default: `MapControllers().RequireAuthorization()` makes every action require a valid token unless it is
+  `[AllowAnonymous]` (login, refresh, logout). `/health` and the docs are not controllers and stay public; unknown
+  routes return a normal 404. Policies `AdminOnly`, `CustomerOnly`.
+- A global MVC filter blocks tokens with `pwd_change=true` (403, `code = passwordChangeRequired`) except on
+  actions marked `[AllowWhenPasswordChangeRequired]` (`me`, `change-password`, `logout`).
+- Rate limit `auth`: built-in fixed window, 10 requests/minute per client IP on login/refresh, 429 on reject.
+- Roles `Admin`/`Customer` are reference data seeded with `HasData` in a migration, so they exist however the
+  migrations are applied (startup, `dotnet ef database update`, bundle). The admin user needs a configured password,
+  so it is created at startup by an idempotent seeder under its own flag `Seed:CreateAdmin`, independent of
+  `Database:ApplyMigrationsOnStartup`. The JWT signing key is validated at startup (≥ 32 bytes) and is never in the
+  committed base `appsettings.json`.

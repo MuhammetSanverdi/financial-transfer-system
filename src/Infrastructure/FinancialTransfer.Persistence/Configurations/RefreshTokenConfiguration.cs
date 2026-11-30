@@ -13,6 +13,9 @@ public sealed class RefreshTokenConfiguration : IEntityTypeConfiguration<Refresh
         builder.Property(t => t.TokenHash).HasMaxLength(128).IsRequired();
         builder.Property(t => t.ReplacedByTokenHash).HasMaxLength(128);
 
+        // UPDATE ... WHERE revoked_at IS NULL: two parallel rotations of the same token cannot both succeed.
+        builder.Property(t => t.RevokedAt).IsConcurrencyToken();
+
         builder.HasIndex(t => t.TokenHash).IsUnique();
 
         builder.HasOne<AppUser>().WithMany().HasForeignKey(t => t.UserId).OnDelete(DeleteBehavior.Restrict);

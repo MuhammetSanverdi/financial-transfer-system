@@ -1,7 +1,10 @@
 using FinancialTransfer.Application.Repositories;
 using FinancialTransfer.Application.UnitOfWorks;
+using FinancialTransfer.Domain.Concrete.Identity;
 using FinancialTransfer.Persistence.Context;
+using FinancialTransfer.Persistence.Repositories;
 using FinancialTransfer.Persistence.Repositories.Generic;
+using FinancialTransfer.Persistence.Seeding;
 using FinancialTransfer.Persistence.UnitOfWorks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -24,6 +27,13 @@ public static class ServiceRegistration
         services.AddScoped(typeof(IReadRepository<>), typeof(ReadRepository<>));
         services.AddScoped(typeof(IWriteRepository<>), typeof(WriteRepository<>));
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+
+        // Stores only; password/lockout rules are configured in Infrastructure.
+        services.AddIdentityCore<AppUser>()
+            .AddRoles<AppRole>()
+            .AddEntityFrameworkStores<FinancialTransferDbContext>();
+        services.AddScoped<DatabaseSeeder>();
 
         return services;
     }

@@ -2,6 +2,7 @@ using FinancialTransfer.Application;
 using FinancialTransfer.Infrastructure;
 using FinancialTransfer.Persistence;
 using FinancialTransfer.Persistence.Context;
+using FinancialTransfer.Persistence.Seeding;
 using FinancialTransfer.WebAPI.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Serilog;
@@ -13,16 +14,22 @@ builder.Services.AddApplication(builder.Configuration);
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddInfrastructureServices(builder.Configuration);
 builder.Services.AddApiServices(builder.Configuration);
+builder.Services.AddApiSecurity();
 builder.Services.AddApiDocumentation();
 
 var app = builder.Build();
 
-// Skipped by the build-time OpenAPI generator (config flag is off outside Development)
 if (app.Configuration.GetValue<bool>("Database:ApplyMigrationsOnStartup"))
 {
     await using var scope = app.Services.CreateAsyncScope();
-    var dbContext = scope.ServiceProvider.GetRequiredService<FinancialTransferDbContext>();
-    await dbContext.Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<FinancialTransferDbContext>().Database.MigrateAsync();
+}
+
+// Roles come from migrations (HasData); only the admin user is created at runtime.
+if (app.Configuration.GetValue<bool>("Seed:CreateAdmin"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync(CancellationToken.None);
 }
 
 app.UseSerilogRequestLogging();
@@ -36,9 +43,14 @@ if (!string.Equals(Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAIN
 }
 
 app.UseCors(ApiExtensions.CorsPolicyName);
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapApiDocumentation();
 app.MapHealthChecks("/health");
-app.MapControllers();
+
+// Secure by default: every controller action needs a valid token unless marked [AllowAnonymous].
+app.MapControllers().RequireAuthorization();
 
 await app.RunAsync();
 
