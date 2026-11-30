@@ -1,0 +1,67 @@
+import type { HistoryItem } from '../../api/queries';
+import { formatDateTime } from '../../lib/dates';
+import { Money } from '../../ui/Money';
+import { StatusText } from '../../ui/StatusText';
+import type { HistoryFilter } from './historyFilter';
+import { TransactionAmount, TransactionLink } from './TransactionParts';
+import { transactionDetail } from './transactionText';
+import styles from './HistoryTable.module.css';
+
+type Props = {
+  items: HistoryItem[];
+  sort: Pick<HistoryFilter, 'sort' | 'dir'>;
+};
+
+/** Account history; each row links to the transaction. Under 640 px the rows stack. */
+export function HistoryTable({ items, sort }: Props) {
+  const ariaSort = (column: HistoryFilter['sort']) =>
+    sort.sort === column ? (sort.dir === 'Asc' ? 'ascending' : 'descending') : undefined;
+
+  return (
+    <table className={styles.table}>
+      <thead>
+        <tr>
+          <th scope="col" aria-sort={ariaSort('CreatedAt')}>
+            Tarih
+          </th>
+          <th scope="col">İşlem</th>
+          <th scope="col">Durum</th>
+          <th scope="col" className={styles.right} aria-sort={ariaSort('Amount')}>
+            Tutar
+          </th>
+          <th scope="col" className={styles.right}>
+            Bakiye
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {items.map((t) => {
+          const detail = transactionDetail(t);
+          return (
+            <tr key={t.transactionId} className={styles.row}>
+              <td className={`${styles.date} num`}>{formatDateTime(t.createdAt)}</td>
+              <td className={styles.what}>
+                {/* Stretched over the whole row by CSS, so the row is one link without onClick on <tr>. */}
+                <TransactionLink item={t} className={styles.title} />
+                {detail ? <div className={`${styles.sub} num`}>{detail}</div> : null}
+              </td>
+              <td className={styles.status}>
+                <StatusText status={t.status} failureReason={t.failureReason} />
+              </td>
+              <td className={`${styles.right} ${styles.amount}`}>
+                <TransactionAmount item={t} />
+              </td>
+              <td className={`${styles.right} ${styles.balance}`}>
+                {t.balanceAfter === null ? (
+                  <span className={styles.sub}>—</span>
+                ) : (
+                  <Money amount={t.balanceAfter} currency={t.currency} muted />
+                )}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}

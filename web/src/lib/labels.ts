@@ -38,6 +38,13 @@ export const currencyLabels: Record<Currency, string> = {
   EUR: 'EUR',
 };
 
+// Currency as a word in a sentence: "TL hesabı", "USD bakiye".
+export const currencyNames: Record<Currency, string> = {
+  TRY: 'TL',
+  USD: 'USD',
+  EUR: 'EUR',
+};
+
 export const accountStatusLabels: Record<AccountStatus, string> = {
   Active: 'Aktif',
   Passive: 'Pasif',

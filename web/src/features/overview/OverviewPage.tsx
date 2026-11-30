@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { useMyAccounts, useRecentTransactions, useSummaryReport, type Account, type HistoryItem } from '../../api/queries';
-import { maskAccountNumber } from '../../lib/accountNumber';
+import { useMyAccounts, useRecentTransactions, useSummaryReport, type Account } from '../../api/queries';
 import { formatDateTime, formatMonthYear, lastDays } from '../../lib/dates';
-import { transactionTypeLabels, transferDirectionLabels, type Currency } from '../../lib/labels';
+import { currencyNames, type Currency } from '../../lib/labels';
 import { formatSigned, fromCents, toCents } from '../../lib/money';
 import { Button, ButtonLink } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
@@ -13,6 +12,8 @@ import { Spinner } from '../../ui/Spinner';
 import { StatusText } from '../../ui/StatusText';
 import { AccountNumber } from '../accounts/AccountNumber';
 import { OpenAccountDialog } from '../accounts/OpenAccountDialog';
+import { TransactionAmount, TransactionLink } from '../history/TransactionParts';
+import { transactionDetail } from '../history/transactionText';
 import { LoadError, Loading, NoAccounts } from '../accounts/states';
 import page from '../../app/Page.module.css';
 import styles from './OverviewPage.module.css';
@@ -157,7 +158,7 @@ function Stats({ accounts, mainCurrency, now }: StatsProps) {
     <section className={styles.stats} aria-label="Göstergeler">
       {balances.map((b) => (
         <div key={b.currency} className={styles.stat}>
-          <div className={styles.statLabel}>{b.currency === 'TRY' ? 'TL' : b.currency} bakiye</div>
+          <div className={styles.statLabel}>{currencyNames[b.currency]} bakiye</div>
           <Money amount={b.total} currency={b.currency} className={styles.statValue} />
           <div className={styles.statSub}>{b.count} hesap</div>
         </div>
@@ -166,12 +167,6 @@ function Stats({ accounts, mainCurrency, now }: StatsProps) {
       {flowStat('Son 30 gün çıkan', 'totalOut')}
     </section>
   );
-}
-
-// What happened, from this account's side.
-function transactionTitle(t: HistoryItem): string {
-  if (t.type === 'Transfer' && t.direction) return transferDirectionLabels[t.direction];
-  return transactionTypeLabels[t.type];
 }
 
 function RecentTransactions({ account }: { account: Account }) {
@@ -197,41 +192,24 @@ function RecentTransactions({ account }: { account: Account }) {
             </tr>
           </thead>
           <tbody>
-            {items.map((t) => {
-              const failed = t.status === 'Failed';
-              const detail = [
-                t.counterpartyAccountNumber ? maskAccountNumber(t.counterpartyAccountNumber) : null,
-                t.description,
-              ]
-                .filter(Boolean)
-                .join(' · ');
-              return (
-                <tr key={t.transactionId}>
-                  <td>
-                    <Link to={`/islemler/${t.transactionNumber}`} className={styles.strong}>
-                      {transactionTitle(t)}
-                    </Link>
-                    <div className={`${styles.sub} num`}>
-                      {failed || t.status === 'Pending' ? (
-                        <StatusText status={t.status} failureReason={t.failureReason} />
-                      ) : (
-                        detail
-                      )}
-                    </div>
-                  </td>
-                  <td className={`${styles.sub} num`}>{formatDateTime(t.createdAt)}</td>
-                  <td className={styles.right}>
-                    <Money
-                      amount={t.amount}
-                      currency={t.currency}
-                      direction={failed ? undefined : (t.direction ?? undefined)}
-                      muted={failed}
-                      className={styles.amount}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
+            {items.map((t) => (
+              <tr key={t.transactionId}>
+                <td>
+                  <TransactionLink item={t} className={styles.strong} />
+                  <div className={`${styles.sub} num`}>
+                    {t.status !== 'Completed' ? (
+                      <StatusText status={t.status} failureReason={t.failureReason} />
+                    ) : (
+                      transactionDetail(t)
+                    )}
+                  </div>
+                </td>
+                <td className={`${styles.sub} num`}>{formatDateTime(t.createdAt)}</td>
+                <td className={styles.right}>
+                  <TransactionAmount item={t} className={styles.amount} />
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

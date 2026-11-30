@@ -1,35 +1,30 @@
 import { maskAccountNumber } from '../../lib/accountNumber';
-import { IconCopy } from '../../ui/icons';
-import { useToast } from '../../ui/Toast';
+import { CopyButton } from '../../ui/CopyButton';
 import styles from './AccountNumber.module.css';
 
-type Props = { accountNumber: string; accountName: string };
+type Props = {
+  accountNumber: string;
+  accountName: string;
+  // Only on the owner's own account detail; everywhere else the number is masked.
+  full?: boolean;
+};
 
-/** Masked number with a button that copies the full one. */
-export function AccountNumber({ accountNumber, accountName }: Props) {
-  const toast = useToast();
+// "1000 2000 3000 4821": groups of four are easier to read aloud and compare.
+function groupDigits(accountNumber: string): string {
+  return accountNumber.replace(/(.{4})(?=.)/g, '$1 ');
+}
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(accountNumber);
-      toast.success('Hesap numarası kopyalandı');
-    } catch {
-      toast.error('Hesap numarası kopyalanamadı');
-    }
-  }
-
+/** Account number (masked unless `full`) with a button that copies the full one. */
+export function AccountNumber({ accountNumber, accountName, full = false }: Props) {
   return (
     <span className={styles.number}>
-      <span className="num">{maskAccountNumber(accountNumber)}</span>
-      <button
-        type="button"
-        className={styles.copy}
-        aria-label={`${accountName} hesap numarasını kopyala`}
+      <span className="num">{full ? groupDigits(accountNumber) : maskAccountNumber(accountNumber)}</span>
+      <CopyButton
+        text={accountNumber}
+        label={`${accountName} hesap numarasını kopyala`}
         title="Hesap numarasını kopyala"
-        onClick={copy}
-      >
-        <IconCopy />
-      </button>
+        what="Hesap numarası"
+      />
     </span>
   );
 }

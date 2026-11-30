@@ -1,0 +1,126 @@
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  height: 34px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.table td {
+  height: 54px;
+  padding: 6px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.table th.right,
+.table td.right {
+  text-align: right;
+}
+
+/* the title link's ::after covers the row */
+.row {
+  position: relative;
+}
+.row:hover td {
+  background: var(--surface2);
+}
+.row:has(.title:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.title {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.title:focus-visible {
+  outline: none;
+}
+
+.date {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.what {
+  min-width: 180px;
+  overflow-wrap: anywhere;
+}
+.sub {
+  color: var(--muted);
+  font-size: 12px;
+}
+.status {
+  white-space: nowrap;
+}
+.amount {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.balance {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+/* phone: each row becomes a two-column card */
+@media (max-width: 639px) {
+  .table thead {
+    display: none;
+  }
+  .table,
+  .table tbody {
+    display: block;
+  }
+  .table .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'what amount'
+      'date balance'
+      'status status';
+    gap: 2px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table .row td {
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .what {
+    grid-area: what;
+    min-width: 0;
+  }
+  .amount {
+    grid-area: amount;
+  }
+  .date {
+    grid-area: date;
+    font-size: 12px;
+  }
+  .balance {
+    grid-area: balance;
+    font-size: 12px;
+  }
+  .status {
+    grid-area: status;
+    font-size: 12px;
+  }
+  .row:hover {
+    background: var(--surface2);
+  }
+}

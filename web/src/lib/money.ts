@@ -6,8 +6,13 @@ export type ParseAmountResult = { ok: true; value: number } | { ok: false; messa
 
 const invalid: ParseAmountResult = { ok: false, message: 'Geçerli bir tutar girin.' };
 
+// "1.250,50": the number alone, e.g. to prefill an amount field.
+export function formatAmount(amount: number): string {
+  return numberFormat.format(amount);
+}
+
 export function formatMoney(amount: number, currency: Currency): string {
-  return `${numberFormat.format(amount)} ${currencyLabels[currency]}`;
+  return `${formatAmount(amount)} ${currencyLabels[currency]}`;
 }
 
 export function formatSigned(amount: number, currency: Currency, direction: EntryDirection): string {

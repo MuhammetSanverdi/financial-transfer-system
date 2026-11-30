@@ -17,7 +17,7 @@ export function account(overrides: Partial<Account> = {}): Account {
   };
 }
 
-type Handler = Response | ((init: RequestInit | undefined) => Response);
+type Handler = Response | ((init: RequestInit | undefined, url: string) => Response);
 
 // fetch stub that answers by "METHOD path-without-query"; anything else gets a 404.
 export function routeFetch(routes: Record<string, Handler>) {
@@ -25,7 +25,7 @@ export function routeFetch(routes: Record<string, Handler>) {
     const key = `${init?.method ?? 'GET'} ${input.split('?')[0]}`;
     const handler = routes[key];
     if (!handler) return json({ status: 404, title: `Unexpected request: ${key}` }, 404);
-    const response = typeof handler === 'function' ? handler(init) : handler;
+    const response = typeof handler === 'function' ? handler(init, input) : handler;
     return response.clone();
   };
 }

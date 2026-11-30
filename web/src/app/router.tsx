@@ -3,6 +3,8 @@ import { Navigate, RouterProvider, type DataRouter, type RouteObject } from 'rea
 import { AccountsPage } from '../features/accounts/AccountsPage';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
+import { AccountDetailPage } from '../features/history/AccountDetailPage';
+import { TransactionDetailPage } from '../features/history/TransactionDetailPage';
 import { OverviewPage } from '../features/overview/OverviewPage';
 import { roleHome } from './nextPath';
 import { NotFound } from './NotFound';
@@ -30,12 +32,12 @@ export const routes: RouteObject[] = [
       { index: true, element: <Home /> },
       { path: 'sifre-degistir', element: <ChangePasswordPage /> },
       { path: 'raporlar', element: <Placeholder title="Raporlar" /> },
-      { path: 'islemler/:transactionNumber', element: <Placeholder title="İşlem detayı" /> },
+      { path: 'islemler/:transactionNumber', element: <TransactionDetailPage /> },
       {
         element: <RequireAuth role="Customer" />,
         children: [
           { path: 'hesaplar', element: <AccountsPage /> },
-          { path: 'hesaplar/:id', element: <Placeholder title="Hesap detayı" /> },
+          { path: 'hesaplar/:id', element: <AccountDetailPage /> },
           { path: 'transfer', element: <Placeholder title="Transfer" /> },
           { path: 'toplu-transfer', element: <Placeholder title="Toplu transfer" /> },
         ],

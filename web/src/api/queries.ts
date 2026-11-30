@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './client';
 import type { components } from './schema';
 
@@ -8,6 +8,7 @@ export type SummaryReport = Schemas['SummaryReportResponse'];
 export type HistoryItem = Schemas['TransactionHistoryItemResponse'];
 export type HistoryPage = Schemas['CursorPagedResponseOfTransactionHistoryItemResponse'];
 export type CreateAccountRequest = Schemas['CreateAccountCommandRequest'];
+export type TransactionDetail = Schemas['TransactionDetailResponse'];
 
 // One place for cache keys, so mutations invalidate exactly what screens read.
 export const queryKeys = {
@@ -45,6 +46,35 @@ export function useRecentTransactions(accountId: string | undefined, pageSize = 
     queryKey: queryKeys.history(accountId ?? '', { pageSize }),
     queryFn: ({ signal }) => get<HistoryPage>(`/api/accounts/${accountId}/transactions?PageSize=${pageSize}`, signal),
     enabled: accountId !== undefined,
+  });
+}
+
+export function useAccount(id: string) {
+  return useQuery({
+    queryKey: queryKeys.account(id),
+    queryFn: ({ signal }) => get<Account>(`/api/accounts/${encodeURIComponent(id)}`, signal),
+  });
+}
+
+// Filtered history, one cursor page at a time. The filter is part of the key, so a new filter starts without a cursor.
+export function useAccountHistory(accountId: string, filter: Record<string, string>, enabled: boolean, pageSize = 25) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.history(accountId, { ...filter, pageSize }),
+    queryFn: ({ signal, pageParam }) => {
+      const params = new URLSearchParams({ ...filter, PageSize: String(pageSize) });
+      if (pageParam) params.set('Cursor', pageParam);
+      return get<HistoryPage>(`/api/accounts/${encodeURIComponent(accountId)}/transactions?${params}`, signal);
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.hasMore ? last.nextCursor : null),
+    enabled,
+  });
+}
+
+export function useTransaction(transactionNumber: string) {
+  return useQuery({
+    queryKey: queryKeys.transaction(transactionNumber),
+    queryFn: ({ signal }) => get<TransactionDetail>(`/api/transactions/${encodeURIComponent(transactionNumber)}`, signal),
   });
 }
 

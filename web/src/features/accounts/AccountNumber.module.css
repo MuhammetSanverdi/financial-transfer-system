@@ -5,30 +5,3 @@
   color: var(--muted);
   font-size: 12px;
 }
-.copy {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--muted);
-  cursor: pointer;
-  transition:
-    background 160ms,
-    color 160ms;
-}
-.copy:hover {
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-  color: var(--ink);
-}
-
-@media (pointer: coarse) {
-  .copy {
-    width: 44px;
-    height: 44px;
-    margin: -8px 0;
-  }
-}
