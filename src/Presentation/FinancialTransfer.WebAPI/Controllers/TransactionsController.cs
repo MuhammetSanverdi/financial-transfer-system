@@ -1,5 +1,6 @@
 using FinancialTransfer.Application.Abstractions.Messaging;
 using FinancialTransfer.Application.Common;
+using FinancialTransfer.Application.Features.Commands.BatchTransfer;
 using FinancialTransfer.Application.Features.Commands.Deposit;
 using FinancialTransfer.Application.Features.Commands.Transfer;
 using FinancialTransfer.Application.Features.Commands.Withdraw;
@@ -49,6 +50,26 @@ public sealed class TransactionsController : ApiControllerBase
         [FromServices] ICommandHandler<TransferCommandRequest, IDataResult<TransactionResultResponse>> handler,
         CancellationToken cancellationToken) =>
         ToMoneyResult(await handler.HandleAsync(request with { IdempotencyKey = idempotencyKey ?? "" }, cancellationToken));
+
+    /// <summary>Transfers from an own account to several account numbers, all or nothing. Requires an Idempotency-Key header.</summary>
+    [HttpPost("transfers/batch")]
+    [Authorize(Policy = AuthPolicies.CustomerOnly)]
+    [ProducesResponseType<SuccessDataResult<BatchTransferResponse>>(StatusCodes.Status201Created)]
+    public async Task<IActionResult> BatchTransferAsync(
+        BatchTransferCommandRequest request,
+        [FromHeader(Name = IdempotencyKeyHeader)] string? idempotencyKey,
+        [FromServices] ICommandHandler<BatchTransferCommandRequest, IDataResult<BatchTransferResponse>> handler,
+        CancellationToken cancellationToken)
+    {
+        var result = await handler.HandleAsync(request with { IdempotencyKey = idempotencyKey ?? "" }, cancellationToken);
+        if (result.Data is { IsReplay: true })
+        {
+            Response.Headers[ReplayedHeader] = "true";
+        }
+
+        // No GET endpoint for a batch, so no Location header.
+        return ToCreatedResult(result);
+    }
 
     // Completed → 201, Failed → 422 with the transaction in "data"; a replay returns the original status.
     private IActionResult ToMoneyResult(IDataResult<TransactionResultResponse> result)

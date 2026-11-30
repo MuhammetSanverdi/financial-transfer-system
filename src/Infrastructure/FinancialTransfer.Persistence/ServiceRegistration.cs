@@ -29,6 +29,7 @@ public static class ServiceRegistration
         services.AddScoped<IAccountRepository, AccountRepository>();
         services.AddScoped<ITransactionRepository, TransactionRepository>();
         services.AddScoped<IDailySummaryRepository, DailySummaryRepository>();
+        services.AddScoped<ITransferBatchRepository, TransferBatchRepository>();
 
         // Stores only; password/lockout rules are configured in Infrastructure.
         services.AddIdentityCore<AppUser>()

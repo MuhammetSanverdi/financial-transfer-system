@@ -23,6 +23,12 @@ public sealed class AccountRepository(FinancialTransferDbContext context) : IAcc
     public Task<Account?> GetByAccountNumberAsync(string accountNumber, CancellationToken cancellationToken) =>
         context.Accounts.AsNoTracking().FirstOrDefaultAsync(a => a.AccountNumber == accountNumber, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<string, Guid>> GetIdsByAccountNumbersAsync(IReadOnlyCollection<string> accountNumbers,
+        CancellationToken cancellationToken) =>
+        await context.Accounts.AsNoTracking()
+            .Where(a => accountNumbers.Contains(a.AccountNumber))
+            .ToDictionaryAsync(a => a.AccountNumber, a => a.Id, cancellationToken);
+
     public async Task<Guid?> GetOwnerCustomerIdAsync(Guid accountId, CancellationToken cancellationToken) =>
         await context.Accounts.AsNoTracking()
             .Where(a => a.Id == accountId)

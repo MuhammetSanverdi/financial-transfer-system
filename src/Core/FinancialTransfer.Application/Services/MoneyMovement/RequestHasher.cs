@@ -15,4 +15,13 @@ public static class RequestHasher
 
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
     }
+
+    // Items keep their request order: a reordered batch is a different request.
+    public static string HashBatch(Guid sourceAccountId, IReadOnlyList<(Guid TargetAccountId, decimal Amount)> items, string? description)
+    {
+        var itemsPart = string.Join(';', items.Select(i => string.Create(CultureInfo.InvariantCulture, $"{i.TargetAccountId}:{i.Amount:F2}")));
+        var raw = string.Create(CultureInfo.InvariantCulture, $"Batch|{sourceAccountId}|{itemsPart}|{description}");
+
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(raw)));
+    }
 }

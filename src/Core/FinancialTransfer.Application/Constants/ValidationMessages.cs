@@ -33,4 +33,7 @@ public static class ValidationMessages
     public const string DescriptionTooLong = "Description must be at most 250 characters.";
     public const string IdempotencyKeyInvalid = "Idempotency-Key header is required and must be a UUID.";
     public const string SameAccountTransfer = "Source and target accounts must be different.";
+    public const string BatchSizeInvalid = "Items must contain between 1 and {0} entries.";
+    public const string BatchItemRequired = "Batch item is required.";
+    public const string DuplicateBatchTarget = "Each target account may appear only once in a batch.";
 }

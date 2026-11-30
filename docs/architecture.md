@@ -183,6 +183,30 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
 - Rejected: optimistic concurrency only (retries under contention on hot accounts); a serializable isolation level
   (retry storms); a separate idempotency table (the unique index on the transaction row is enough).
 
+## Batch transfer
+
+- `POST /api/transactions/transfers/batch` (customers only, `money` rate limit): one own source account pays up to
+  `Transactions:MaxBatchSize` (default 100) distinct target account numbers, all or nothing. The validator checks the
+  size, duplicate targets and each item's amount (same rules as a single transfer); the handler resolves the numbers to
+  ids (untracked, unknown → 404) and rejects the source as a target with 400.
+- `MoneyMovementProcessor.ExecuteBatchAsync`: idempotency lookup on `transfer_batches` → begin transaction → insert the
+  `Pending` batch → one `LockForUpdateAsync` call with the source and all targets (one id-ordered lock set, so two
+  batches cannot deadlock) → checks on the locked rows → writes → commit.
+- Checks: the source is debited for the **total**, so items that each fit the balance but together do not are rejected;
+  each target must accept a credit in the source currency. All checks run before the first write, so a failure has no
+  item work to undo: the same transaction marks the batch `Failed` (`"{AccountNumber}: {reason}"`, or
+  `InsufficientFunds` for the source total) and commits it, and the API returns 422 with the batch in `data`.
+  No item transactions and no daily summary rows are written for a failed batch.
+- Success: per item a `Completed` transfer `FinancialTransaction` with `BatchId` and no idempotency key (the key
+  belongs to the batch), plus a debit and a credit ledger entry (added with `AddRange`). One summary upsert for the
+  source (total out, count = item count) and one per target (amount in). 201 with the batch and its transactions.
+- Idempotency: `(user, key)` is unique on `transfer_batches` (`ux_transfer_batches_user_idempotency_key`); a lost
+  insert race (`23505`) replays the committed batch, as for single movements. `RequestHasher.HashBatch` fingerprints
+  the source, the items **in request order** and the description, so a reordered batch with the same key is a 409. A
+  replay returns the stored batch with its transactions in the original item order.
+- Rejected: a separate transaction per item (partial batches); a second database transaction to record the failure
+  (unneeded, since nothing is written before the checks pass); locking accounts one by one (deadlock risk).
+
 ## Concurrency proof
 
 - `ConcurrencyTests` fire parallel requests through a shared `HttpClient` per user (`Task.WhenAll`) against the real PostgreSQL;

@@ -13,6 +13,9 @@ public interface IAccountRepository
 
     Task<Account?> GetByAccountNumberAsync(string accountNumber, CancellationToken cancellationToken);
 
+    /// <summary>Untracked; maps each existing account number to its id. Unknown numbers are missing from the result.</summary>
+    Task<IReadOnlyDictionary<string, Guid>> GetIdsByAccountNumbersAsync(IReadOnlyCollection<string> accountNumbers, CancellationToken cancellationToken);
+
     Task<Guid?> GetOwnerCustomerIdAsync(Guid accountId, CancellationToken cancellationToken);
 
     Task<AccountResponse?> GetResponseAsync(Guid accountId, CancellationToken cancellationToken);

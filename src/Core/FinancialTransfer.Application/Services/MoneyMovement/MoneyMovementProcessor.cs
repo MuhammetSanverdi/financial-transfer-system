@@ -18,6 +18,7 @@ public sealed class MoneyMovementProcessor(
     IUnitOfWork unitOfWork,
     IAccountRepository accountRepository,
     ITransactionRepository transactionRepository,
+    ITransferBatchRepository transferBatchRepository,
     IDailySummaryRepository dailySummaryRepository,
     IBusinessCalendar businessCalendar,
     TimeProvider timeProvider,
@@ -25,6 +26,7 @@ public sealed class MoneyMovementProcessor(
 {
     private const string UniqueViolation = "23505";
     private const string IdempotencyIndex = "ux_financial_transactions_user_idempotency_key";
+    private const string BatchIdempotencyIndex = "ux_transfer_batches_user_idempotency_key";
 
     public async Task<IDataResult<TransactionResultResponse>> ExecuteAsync(MoneyMovementRequest request, CancellationToken cancellationToken)
     {
@@ -86,7 +88,7 @@ public sealed class MoneyMovementProcessor(
             {
                 await unitOfWork.SaveAsync(cancellationToken);
             }
-            catch (DbUpdateException exception) when (IsIdempotencyKeyViolation(exception))
+            catch (DbUpdateException exception) when (IsUniqueViolation(exception, IdempotencyIndex))
             {
                 await dbTransaction.RollbackAsync(CancellationToken.None);
                 logger.LogInformation("Idempotency key race lost; replaying the committed outcome.");
@@ -151,6 +153,161 @@ public sealed class MoneyMovementProcessor(
         }
     }
 
+    // All-or-nothing: every check runs on the locked rows before the first write, so a failed batch moves no money.
+    public async Task<IDataResult<BatchTransferResponse>> ExecuteBatchAsync(Guid initiatedByUserId, Guid sourceAccountId,
+        IReadOnlyList<(Guid TargetAccountId, decimal Amount)> items, string? description, string idempotencyKey, CancellationToken cancellationToken)
+    {
+        if (items.Count == 0 || items.Any(i => i.TargetAccountId == sourceAccountId) || items.DistinctBy(i => i.TargetAccountId).Count() != items.Count)
+        {
+            throw new ArgumentException("A batch needs distinct targets that differ from the source.", nameof(items));
+        }
+
+        var request = new BatchRequest(initiatedByUserId, sourceAccountId, items, description,
+            Guid.Parse(idempotencyKey).ToString("D"), RequestHasher.HashBatch(sourceAccountId, items, description));
+
+        return await FindPreviousBatchOutcomeAsync(request, cancellationToken)
+               ?? await ProcessBatchAsync(request, cancellationToken)
+               ?? await FindPreviousBatchOutcomeAsync(request, cancellationToken)
+               ?? throw new InvalidOperationException("The idempotency key conflict could not be resolved.");
+    }
+
+    private async Task<IDataResult<BatchTransferResponse>?> FindPreviousBatchOutcomeAsync(BatchRequest request, CancellationToken cancellationToken)
+    {
+        var existing = await transferBatchRepository.GetByIdempotencyKeyAsync(request.InitiatedByUserId, request.IdempotencyKey, cancellationToken);
+        if (existing is null)
+        {
+            return null;
+        }
+
+        if (existing.RequestHash != request.RequestHash)
+        {
+            return new ErrorDataResult<BatchTransferResponse>(ErrorType.Conflict, ResponseMessages.IdempotencyKeyReused);
+        }
+
+        // Same hash means the same ordered items, so the request restores the original response order.
+        var order = request.Items.Select((item, index) => (item.TargetAccountId, index)).ToDictionary(x => x.TargetAccountId, x => x.index);
+        var transactions = await transactionRepository.GetByBatchIdAsync(existing.Id, cancellationToken);
+        return ToBatchResult(existing, transactions.OrderBy(t => order[t.TargetAccountId!.Value]).ToList(), isReplay: true);
+    }
+
+    private async Task<IDataResult<BatchTransferResponse>?> ProcessBatchAsync(BatchRequest request, CancellationToken cancellationToken)
+    {
+        await using var dbTransaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            var now = timeProvider.GetUtcNow().UtcDateTime;
+            var businessDate = businessCalendar.GetBusinessDate(now);
+            var totalAmount = request.Items.Sum(i => i.Amount);
+            var batch = TransferBatch.Start(request.SourceAccountId, request.Items.Count, totalAmount, request.IdempotencyKey,
+                request.RequestHash, request.InitiatedByUserId, now);
+            await transferBatchRepository.AddAsync(batch, cancellationToken);
+
+            try
+            {
+                await unitOfWork.SaveAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception) when (IsUniqueViolation(exception, BatchIdempotencyIndex))
+            {
+                await dbTransaction.RollbackAsync(CancellationToken.None);
+                logger.LogInformation("Batch idempotency key race lost; replaying the committed outcome.");
+                return null;
+            }
+
+            // One call, so all rows are locked in id order and two batches cannot deadlock.
+            var accountIds = request.Items.Select(i => i.TargetAccountId).Prepend(request.SourceAccountId).ToArray();
+            var accounts = (await accountRepository.LockForUpdateAsync(accountIds, cancellationToken)).ToDictionary(a => a.Id);
+            if (accounts.Count != accountIds.Length)
+            {
+                await dbTransaction.RollbackAsync(CancellationToken.None);
+                return new ErrorDataResult<BatchTransferResponse>(ErrorType.NotFound, ResponseMessages.AccountNotFound);
+            }
+
+            var source = accounts[request.SourceAccountId];
+            var transactions = new List<FinancialTransaction>(request.Items.Count);
+            if (CheckBatch(source, request.Items, accounts, totalAmount) is { } failureReason)
+            {
+                batch.Fail(failureReason, now);
+                logger.LogInformation("Batch {BatchId} failed: {FailureReason}", batch.Id, failureReason);
+            }
+            else
+            {
+                var entries = new List<LedgerEntry>(request.Items.Count * 2);
+                foreach (var (targetAccountId, amount) in request.Items)
+                {
+                    var target = accounts[targetAccountId];
+                    var transaction = FinancialTransaction.Start(TransactionNumberGenerator.Generate(businessDate), TransactionType.Transfer, amount,
+                        source.Currency, source.Id, target.Id, request.Description, request.InitiatedByUserId, idempotencyKey: null,
+                        RequestHasher.Hash(TransactionType.Transfer, source.Id, target.Id, amount, request.Description), batch.Id, now);
+
+                    source.Debit(amount, now);
+                    target.Credit(amount, now);
+                    entries.Add(LedgerEntry.Create(source.Id, transaction.Id, EntryDirection.Debit, amount, source.Balance, now));
+                    entries.Add(LedgerEntry.Create(target.Id, transaction.Id, EntryDirection.Credit, amount, target.Balance, now));
+                    transaction.Complete(now);
+                    transactions.Add(transaction);
+
+                    await dailySummaryRepository.UpsertAsync(new AccountDailySummaryDelta(target.Id, businessDate, TransactionType.Transfer,
+                        target.Currency, InAmount: amount, OutAmount: 0m, CompletedCount: 0, FailedCount: 0, FailedAmount: 0m), cancellationToken);
+                }
+
+                // One summary write for the source: every item is a transfer it initiated.
+                await dailySummaryRepository.UpsertAsync(new AccountDailySummaryDelta(source.Id, businessDate, TransactionType.Transfer,
+                    source.Currency, InAmount: 0m, OutAmount: totalAmount, CompletedCount: transactions.Count, FailedCount: 0, FailedAmount: 0m), cancellationToken);
+                await transactionRepository.AddRangeAsync(transactions, cancellationToken);
+                await transactionRepository.AddLedgerEntriesAsync(entries, cancellationToken);
+                batch.Complete(now);
+            }
+
+            await unitOfWork.SaveAsync(cancellationToken);
+            await dbTransaction.CommitAsync(cancellationToken);
+            return ToBatchResult(batch, transactions, isReplay: false);
+        }
+        catch
+        {
+            await dbTransaction.RollbackAsync(CancellationToken.None);
+            throw;
+        }
+    }
+
+    // The source is checked for the batch total; a source shortfall is reported without an account number.
+    private static string? CheckBatch(Account source, IReadOnlyList<(Guid TargetAccountId, decimal Amount)> items,
+        IReadOnlyDictionary<Guid, Account> accounts, decimal totalAmount)
+    {
+        if (source.CheckDebit(totalAmount, source.Currency) is { } sourceFailure)
+        {
+            return sourceFailure == TransactionFailureReason.InsufficientFunds
+                ? sourceFailure.ToString()
+                : $"{source.AccountNumber}: {sourceFailure}";
+        }
+
+        foreach (var (targetAccountId, _) in items)
+        {
+            var target = accounts[targetAccountId];
+            if (target.CheckCredit(source.Currency) is { } targetFailure)
+            {
+                return $"{target.AccountNumber}: {targetFailure}";
+            }
+        }
+
+        return null;
+    }
+
+    private static IDataResult<BatchTransferResponse> ToBatchResult(TransferBatch batch, IReadOnlyList<FinancialTransaction> transactions, bool isReplay)
+    {
+        var data = new BatchTransferResponse(batch.Id, batch.Status, batch.ItemCount, batch.TotalAmount, batch.FailureReason,
+            transactions.Select(ToResponse).ToList())
+        {
+            IsReplay = isReplay
+        };
+
+        return batch.Status == TransactionStatus.Failed
+            ? new ErrorDataResult<BatchTransferResponse>(data, ErrorType.BusinessRule, ResponseMessages.BatchFailed)
+            : new SuccessDataResult<BatchTransferResponse>(data);
+    }
+
+    private sealed record BatchRequest(Guid InitiatedByUserId, Guid SourceAccountId, IReadOnlyList<(Guid TargetAccountId, decimal Amount)> Items,
+        string? Description, string IdempotencyKey, string RequestHash);
+
     // Only the initiating account counts the transaction, so a transfer is not counted twice.
     private Task UpsertCompletedAsync(Account account, MoneyMovementRequest request, DateOnly businessDate, Guid initiatingAccountId,
         decimal inAmount, decimal outAmount, CancellationToken cancellationToken) =>
@@ -158,17 +315,17 @@ public sealed class MoneyMovementProcessor(
             inAmount, outAmount, CompletedCount: account.Id == initiatingAccountId ? 1 : 0, FailedCount: 0, FailedAmount: 0m), cancellationToken);
 
     // Npgsql puts the PostgresException fields into Exception.Data, so Application needs no Npgsql reference.
-    private static bool IsIdempotencyKeyViolation(DbUpdateException exception) =>
+    private static bool IsUniqueViolation(DbUpdateException exception, string constraintName) =>
         exception.InnerException is DbException { SqlState: UniqueViolation } inner
-        && inner.Data["ConstraintName"] as string == IdempotencyIndex;
+        && inner.Data["ConstraintName"] as string == constraintName;
+
+    private static TransactionResultResponse ToResponse(FinancialTransaction transaction) =>
+        new(transaction.Id, transaction.TransactionNumber, transaction.Type, transaction.Status,
+            transaction.Amount, transaction.Currency, transaction.FailureReason, transaction.CreatedAt, transaction.CompletedAt);
 
     private static IDataResult<TransactionResultResponse> ToResult(FinancialTransaction transaction, bool isReplay)
     {
-        var data = new TransactionResultResponse(transaction.Id, transaction.TransactionNumber, transaction.Type, transaction.Status,
-            transaction.Amount, transaction.Currency, transaction.FailureReason, transaction.CreatedAt, transaction.CompletedAt)
-        {
-            IsReplay = isReplay
-        };
+        var data = ToResponse(transaction) with { IsReplay = isReplay };
 
         return transaction.FailureReason is { } reason
             ? new ErrorDataResult<TransactionResultResponse>(data, ErrorType.BusinessRule, FailureMessage(reason))

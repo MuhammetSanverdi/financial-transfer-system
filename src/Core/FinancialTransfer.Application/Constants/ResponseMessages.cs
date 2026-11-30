@@ -21,4 +21,5 @@ public static class ResponseMessages
     public const string InsufficientFunds = "Insufficient funds.";
     public const string AccountPassive = "The account is passive.";
     public const string CurrencyMismatch = "The source and target account currencies differ.";
+    public const string BatchFailed = "The batch transfer failed; no money was moved.";
 }
