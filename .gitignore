@@ -11,3 +11,9 @@ TestResults/
 
 # Local secrets for docker compose (see .env.example)
 .env
+
+# Frontend
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report

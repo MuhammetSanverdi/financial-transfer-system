@@ -1,0 +1,14 @@
+:root {
+  --bg: #0b0c0f;
+  --surface: #121418;
+  --surface2: #15171c;
+  --ink: #eeebe3;
+  --muted: #9a968c;
+  --line: #20232a;
+  --accent: #e9b04a;
+  --on-accent: #14120c;
+  --pos: #86c9a1;
+  --danger: #e8907f;
+  --radius-panel: 10px;
+  --radius-control: 8px;
+}
