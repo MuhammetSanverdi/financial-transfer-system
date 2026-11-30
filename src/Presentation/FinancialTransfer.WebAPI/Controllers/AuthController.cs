@@ -51,7 +51,6 @@ public sealed class AuthController : ApiControllerBase
     /// <summary>Revokes the refresh token in the cookie and clears the cookie.</summary>
     [HttpPost("logout")]
     [AllowAnonymous]
-    [AllowWhenPasswordChangeRequired]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> LogoutAsync(
         [FromServices] ICommandHandler<LogoutCommandRequest, IResult> handler,

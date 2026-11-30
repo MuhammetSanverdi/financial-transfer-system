@@ -1,5 +1,6 @@
 using FinancialTransfer.Application.Constants;
 using FinancialTransfer.WebAPI.Common;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 
@@ -13,7 +14,8 @@ public sealed class PasswordChangeRequiredFilter : IAuthorizationFilter
     public void OnAuthorization(AuthorizationFilterContext context)
     {
         var mustChange = context.HttpContext.User.FindFirst(AuthClaimTypes.PasswordChangeRequired)?.Value == "true";
-        if (!mustChange || context.ActionDescriptor.EndpointMetadata.OfType<AllowWhenPasswordChangeRequiredAttribute>().Any())
+        var metadata = context.ActionDescriptor.EndpointMetadata;
+        if (!mustChange || metadata.OfType<IAllowAnonymous>().Any() || metadata.OfType<AllowWhenPasswordChangeRequiredAttribute>().Any())
         {
             return;
         }

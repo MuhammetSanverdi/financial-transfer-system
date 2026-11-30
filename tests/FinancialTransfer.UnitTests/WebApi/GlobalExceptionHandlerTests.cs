@@ -1,7 +1,9 @@
 using FinancialTransfer.Application.Constants;
 using FinancialTransfer.WebAPI.ExceptionHandlers;
 using Microsoft.AspNetCore.Http;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 
 namespace FinancialTransfer.UnitTests.WebApi;
 
@@ -52,6 +54,21 @@ public sealed class GlobalExceptionHandlerTests
             .TryHandleAsync(context, new BadHttpRequestException("bad"), CancellationToken.None);
 
         context.Response.StatusCode.ShouldBe(400);
+    }
+
+    [Fact]
+    public async Task GlobalExceptionHandler_UniqueViolation_Returns409AndLogsWarning()
+    {
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+        var exception = new DbUpdateException("dup", new PostgresException("dup", "ERROR", "ERROR", PostgresErrorCodes.UniqueViolation));
+
+        await new GlobalExceptionHandler(_logger).TryHandleAsync(context, exception, CancellationToken.None);
+
+        context.Response.StatusCode.ShouldBe(409);
+        context.Response.Body.Position = 0;
+        new StreamReader(context.Response.Body).ReadToEnd().ShouldContain(ResponseMessages.ConflictingChange);
+        _logger.Levels.ShouldBe([LogLevel.Warning]);
     }
 
     private sealed class CapturingLogger : ILogger<GlobalExceptionHandler>

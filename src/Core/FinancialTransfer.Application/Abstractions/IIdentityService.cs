@@ -14,5 +14,8 @@ public interface IIdentityService
 
     Task<(AppUser User, string Role)?> FindWithRoleAsync(Guid userId, CancellationToken cancellationToken);
 
+    // Keeps the login email in sync; Conflict when another user already has it.
+    Task<IResult> UpdateEmailAsync(Guid userId, string email, CancellationToken cancellationToken);
+
     Task LinkCustomerAsync(Guid userId, Guid customerId, CancellationToken cancellationToken);
 }

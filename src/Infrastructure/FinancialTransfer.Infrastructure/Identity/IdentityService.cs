@@ -108,6 +108,28 @@ public sealed class IdentityService(UserManager<AppUser> userManager, ILogger<Id
         return roles.Count == 0 ? null : (user, roles[0]);
     }
 
+    public async Task<IResult> UpdateEmailAsync(Guid userId, string email, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return new ErrorResult(ErrorType.NotFound, ResponseMessages.UserNotFound);
+        }
+
+        var existing = await userManager.FindByEmailAsync(email);
+        if (existing is not null && existing.Id != userId)
+        {
+            return new ErrorResult(ErrorType.Conflict, ResponseMessages.CustomerAlreadyExists);
+        }
+
+        // UserName is the email, so both change together (Identity normalizes them on update).
+        user.Email = email;
+        user.UserName = email;
+        EnsureSucceeded(await userManager.UpdateAsync(user), nameof(userManager.UpdateAsync), user.Id);
+        return new SuccessResult();
+    }
+
     public async Task LinkCustomerAsync(Guid userId, Guid customerId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

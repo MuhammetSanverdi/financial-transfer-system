@@ -1,6 +1,8 @@
 using FinancialTransfer.Application.Constants;
 using FinancialTransfer.WebAPI.Common;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace FinancialTransfer.WebAPI.ExceptionHandlers;
 
@@ -25,6 +27,12 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             status = StatusCodes.Status400BadRequest;
             title = ResponseMessages.InvalidRequest;
             logger.LogWarning(exception, "Bad request: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
+        }
+        else if (exception is DbUpdateException { InnerException: PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } })
+        {
+            status = StatusCodes.Status409Conflict;
+            title = ResponseMessages.ConflictingChange;
+            logger.LogWarning(exception, "Unique constraint violation: {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);
         }
         else
         {

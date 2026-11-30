@@ -8,10 +8,19 @@ public static class ValidationMessages
     public const string CurrentPasswordRequired = "Current password is required.";
     public const string CurrentPasswordInvalid = "Current password is incorrect.";
     public const string NewPasswordRequired = "New password is required.";
-    public const string NewPasswordTooShort = "New password must be at least 8 characters.";
-    public const string NewPasswordUppercase = "New password must contain an uppercase letter.";
-    public const string NewPasswordLowercase = "New password must contain a lowercase letter.";
-    public const string NewPasswordDigit = "New password must contain a digit.";
-    public const string NewPasswordSymbol = "New password must contain a non-alphanumeric character.";
+    public const string PasswordTooShort = "Password must be at least 8 characters.";
+    public const string PasswordUppercase = "Password must contain an uppercase letter.";
+    public const string PasswordLowercase = "Password must contain a lowercase letter.";
+    public const string PasswordDigit = "Password must contain a digit.";
+    public const string PasswordSymbol = "Password must contain a non-alphanumeric character.";
     public const string NewPasswordSameAsCurrent = "New password must differ from the current password.";
+    public const string FirstNameLength = "First name must be between 2 and 100 characters.";
+    public const string LastNameLength = "Last name must be between 2 and 100 characters.";
+    public const string IdentityNumberInvalid = "Identity number must be exactly 11 digits.";
+    public const string EmailTooLong = "Email must be at most 256 characters.";
+    public const string PhoneNumberInvalid = "Phone number must be in international format, e.g. +905551234567.";
+    public const string InitialPasswordRequired = "Initial password is required.";
+    public const string PageInvalid = "Page must be at least 1.";
+    public const string PageSizeInvalid = "Page size must be between 1 and 100.";
+    public const string SearchTooLong = "Search must be at most 100 characters.";
 }

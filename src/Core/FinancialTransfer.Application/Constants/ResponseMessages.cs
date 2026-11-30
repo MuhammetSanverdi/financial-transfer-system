@@ -11,4 +11,7 @@ public static class ResponseMessages
     public const string UserNotFound = "User not found.";
     public const string EmailAlreadyExists = "A user with this email already exists.";
     public const string PasswordChangeRequired = "You must change your password before using this endpoint.";
+    public const string CustomerAlreadyExists = "A customer with this identity number or email already exists.";
+    public const string ConflictingChange = "The request conflicts with existing data.";
+    public const string CustomerNotFound = "Customer not found.";
 }

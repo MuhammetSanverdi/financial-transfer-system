@@ -15,9 +15,9 @@ public sealed class ChangePasswordCommandRequestValidatorTests
 
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldAllBe(e => e.PropertyName == nameof(ChangePasswordCommandRequest.NewPassword));
-        result.Errors.Select(e => e.ErrorMessage).ShouldContain(ValidationMessages.NewPasswordUppercase);
-        result.Errors.Select(e => e.ErrorMessage).ShouldContain(ValidationMessages.NewPasswordDigit);
-        result.Errors.Select(e => e.ErrorMessage).ShouldContain(ValidationMessages.NewPasswordSymbol);
+        result.Errors.Select(e => e.ErrorMessage).ShouldContain(ValidationMessages.PasswordUppercase);
+        result.Errors.Select(e => e.ErrorMessage).ShouldContain(ValidationMessages.PasswordDigit);
+        result.Errors.Select(e => e.ErrorMessage).ShouldContain(ValidationMessages.PasswordSymbol);
     }
 
     [Fact]

@@ -25,6 +25,7 @@ public static class ServiceRegistration
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ICustomerRepository, CustomerRepository>();
 
         // Stores only; password/lockout rules are configured in Infrastructure.
         services.AddIdentityCore<AppUser>()

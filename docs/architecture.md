@@ -118,3 +118,15 @@ Short decision log. Each entry: what we chose, why, and what we rejected.
   so it is created at startup by an idempotent seeder under its own flag `Seed:CreateAdmin`, independent of
   `Database:ApplyMigrationsOnStartup`. The JWT signing key is validated at startup (≥ 32 bytes) and is never in the
   committed base `appsettings.json`.
+
+## Customers
+
+- Admin-only feature. Creating a customer also creates its Identity login (`MustChangePassword = true`) inside the
+  same DB transaction (`TransactionDecorator`), because Identity uses the same `DbContext`: if the Identity user
+  cannot be created, no customer row remains. An email change updates the login email in the same transaction.
+- Uniqueness is checked in the handler for a friendly 409, but the unique indexes are the real guarantee: a
+  concurrent duplicate that slips past the check hits PostgreSQL `23505`, which `GlobalExceptionHandler` maps to 409.
+- Search is an `ILIKE` prefix match (user input escaped) projected straight to the list DTO in SQL; the customer
+  list uses offset paging (small, admin-only, needs page numbers).
+- The forced-password-change filter skips `[AllowAnonymous]` endpoints: `[AllowAnonymous]` skips authorization,
+  not authentication, so a stale token would otherwise block login.
