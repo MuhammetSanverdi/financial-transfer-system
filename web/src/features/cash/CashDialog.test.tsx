@@ -148,7 +148,8 @@ describe('CashDialog (customer)', () => {
     fetchMock = vi.fn((input: string, init?: RequestInit) =>
       routeFetch({
         'GET /api/accounts/me': json({ data: mine }),
-        'GET /api/accounts/m2': json({ data: big }),
+        // The account page reads the same balance as the list, so a deposit moves both.
+        'GET /api/accounts/m2': () => json({ data: (mine as { id: string }[]).find((a) => a.id === 'm2') }),
         'GET /api/accounts/m2/transactions': json({ data: historyPage([]) }),
         'GET /api/accounts/m1/transactions': json({ data: historyPage([]) }),
         'GET /api/accounts/m3/transactions': json({ data: historyPage([]) }),
@@ -220,6 +221,11 @@ describe('CashDialog (customer)', () => {
     expect(JSON.parse(posts()[0][1].body as string)).toEqual({ accountId: 'm2', amount: 250, description: null });
     await waitFor(() => expect(done).toHaveTextContent(/Yeni bakiye\s*1\.150,00/));
     expect(myAccountCalls()).toBeGreaterThan(before);
+
+    // The page's own account card refetches too (a breadcrumb observer once blocked that refetch).
+    await user.click(within(done).getByRole('button', { name: 'Kapat' }));
+    const card = within(screen.getByRole('main')).getByText(/Kullanılabilir bakiye/).parentElement!;
+    await waitFor(() => expect(card).toHaveTextContent('1.150,00'));
   });
 
   it('CashDialog_CustomerWithdraw422_ShowsInsufficientFunds', async () => {

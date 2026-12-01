@@ -1,8 +1,8 @@
-import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { apiFetch } from '../api/client';
-import { queryKeys, type Account } from '../api/queries';
+import { useAccount } from '../api/queries';
 import { session } from '../api/session';
 import { CashDeskProvider } from '../features/cash/CashDesk';
 import { SendMoneyProvider, useSendMoney } from '../features/transfer/SendMoney';
@@ -84,7 +84,7 @@ export function Shell() {
   const lastPath = useRef(location.pathname);
   // The account page's name for the breadcrumb, read from the page's own query (never fetched here).
   const accountId = matchPath('/hesaplar/:id', location.pathname)?.params.id;
-  const crumbAccount = useQuery<Account>({ queryKey: queryKeys.account(accountId ?? ''), queryFn: skipToken });
+  const crumbAccount = useAccount(accountId ?? '', { enabled: false });
 
   // After client-side navigation move focus to the new page (its h1, else main); not on first render.
   useEffect(() => {

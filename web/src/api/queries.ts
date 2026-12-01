@@ -144,10 +144,13 @@ export function useRecentTransactions(accountId: string | undefined, pageSize = 
   });
 }
 
-export function useAccount(id: string) {
+// enabled: false only reads what another component fetched; it still passes the real queryFn,
+// so it never stops that component's query from refetching (skipToken would).
+export function useAccount(id: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: queryKeys.account(id),
     queryFn: ({ signal }) => get<Account>(`/api/accounts/${encodeURIComponent(id)}`, signal),
+    enabled,
   });
 }
 
