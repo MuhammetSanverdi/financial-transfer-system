@@ -6,7 +6,8 @@
 */
 .shell {
   --gutter: 16px;
-  --sticky-top: calc(56px + env(safe-area-inset-top));
+  /* the floating top bar: 8px gap + 52px bar + 8px air */
+  --sticky-top: calc(68px + env(safe-area-inset-top));
   position: relative;
   min-height: 100vh;
 }
@@ -132,32 +133,55 @@
 }
 .topbar {
   position: sticky;
-  top: 0;
+  /* floats like the laptop bar, clear of the notch */
+  top: calc(8px + env(safe-area-inset-top));
   z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: calc(56px + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
-  background-color: rgba(20, 22, 27, 0.78);
+  min-height: 52px;
+  margin: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  padding: 0 10px 0 16px;
+  border-radius: 14px;
+  background-color: rgba(20, 22, 27, 0.94);
+}
+@media (max-width: 599px) {
+  .topbar.glass {
+    box-shadow:
+      0 8px 24px rgba(0, 0, 0, 0.45),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  }
+}
+/* phone: covers the gap above the bar (status bar area), so rows don't scroll through it */
+.topbar::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  right: -12px;
+  bottom: 100%;
+  height: calc(8px + env(safe-area-inset-top));
+  background: var(--bg);
 }
 .crumb {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: var(--ink);
-  font-size: 16px;
-  font-weight: 700;
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+  font-size: 14px;
+  font-weight: 400;
 }
 .crumbSep {
   margin: 0 6px;
 }
-/* phone: only the page title */
-.crumbSection:not(:last-child),
-.crumbSep {
+/* phone: the last two parts, as "Bireysel / Özet"; a third (account name) drops the section */
+.crumb:has(> :nth-child(5)) > :nth-child(-n + 2) {
   display: none;
+}
+.crumbCurrent {
+  color: var(--ink);
+  font-weight: 600;
 }
 .user {
   display: flex;
@@ -274,22 +298,15 @@
   .topbar {
     top: 12px;
     min-height: 56px;
+    margin: 0;
     padding: 0 8px 0 18px;
-    border-radius: 14px;
     background-color: rgba(20, 22, 27, 0.62);
   }
-  .crumb {
-    color: color-mix(in srgb, var(--ink) 72%, transparent);
-    font-size: 14px;
-    font-weight: 400;
+  .topbar::before {
+    content: none;
   }
-  .crumbSection:not(:last-child),
-  .crumbSep {
+  .crumb:has(> :nth-child(5)) > :nth-child(-n + 2) {
     display: inline;
-  }
-  .crumbCurrent {
-    color: var(--ink);
-    font-weight: 600;
   }
   .desktopOnly {
     display: inline;
