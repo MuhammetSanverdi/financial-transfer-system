@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useCustomerAccounts, useCustomerSearch, useMyAccounts, type Account } from '../../api/queries';
 import { currencyNames } from '../../lib/labels';
 import { maskAccountNumber } from '../../lib/accountNumber';
 import { useSession } from '../../app/useSession';
-import { Field } from '../../ui/Field';
+import { Combobox } from '../../ui/Combobox';
 import { Select, type SelectOption } from '../../ui/Select';
 import styles from './Reports.module.css';
 
@@ -32,15 +32,6 @@ function accountOptions(accounts: Account[], allLabel: string | null): SelectOpt
   return allLabel ? [{ value: ALL, label: allLabel }, ...options] : options;
 }
 
-function useDebounced(value: string, ms: number): string {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return debounced;
-}
-
 export function ScopePicker(props: Props) {
   const { user } = useSession();
   return user?.role === 'Admin' ? <AdminPicker {...props} /> : <CustomerPicker {...props} />;
@@ -61,27 +52,24 @@ function CustomerPicker({ scope, onChange, requireAccount }: Props) {
 
 function AdminPicker({ scope, onChange, requireAccount, showAccount = true, customerPlaceholder = 'Tüm sistem' }: Props) {
   const [search, setSearch] = useState('');
-  const customers = useCustomerSearch(useDebounced(search.trim(), 300));
+  const customers = useCustomerSearch(search);
   const accounts = useCustomerAccounts(scope.customer?.id ?? '');
-
-  const found: SelectOption[] = (customers.data?.items ?? []).map((c) => ({ value: c.id, label: c.fullName, meta: c.email }));
   const selected = scope.customer;
-  const options = selected && !found.some((o) => o.value === selected.id) ? [{ value: selected.id, label: selected.name }, ...found] : found;
-
-  function pickCustomer(id: string) {
-    const item = customers.data?.items.find((c) => c.id === id);
-    if (item) onChange({ customer: { id: item.id, name: item.fullName }, accountId: '' });
-  }
+  const found: SelectOption[] = (customers.data?.items ?? []).map((c) => ({ value: c.id, label: c.fullName, meta: c.email }));
 
   return (
     <div className={styles.scope}>
-      <Field label="Müşteri ara" value={search} onChange={setSearch} autoComplete="off" placeholder="Ad, e-posta veya kimlik no" />
-      <Select
+      <Combobox
         label="Müşteri"
-        value={selected?.id ?? ''}
-        options={options}
-        placeholder={customers.isError ? 'Müşteriler yüklenemedi' : customerPlaceholder}
-        onChange={pickCustomer}
+        placeholder={customerPlaceholder}
+        selected={selected ? { value: selected.id, label: selected.name } : null}
+        options={found}
+        loading={customers.isPending}
+        loadError={customers.isError ? 'Müşteriler yüklenemedi' : null}
+        onSearch={setSearch}
+        onSelect={(o) => onChange({ customer: { id: o.value, name: o.label }, accountId: '' })}
+        onClear={() => onChange(emptyScope)}
+        clearLabel="Müşteriyi temizle"
       />
       {selected && showAccount ? (
         <Select
@@ -91,11 +79,6 @@ function AdminPicker({ scope, onChange, requireAccount, showAccount = true, cust
           placeholder={requireAccount ? 'Hesap seçin' : undefined}
           onChange={(id) => onChange({ ...scope, accountId: id })}
         />
-      ) : null}
-      {selected ? (
-        <button type="button" className={styles.clear} onClick={() => onChange(emptyScope)}>
-          Kapsamı temizle
-        </button>
       ) : null}
     </div>
   );

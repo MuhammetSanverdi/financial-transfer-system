@@ -1,6 +1,9 @@
 .segmented {
   display: inline-flex;
   flex-wrap: wrap;
+  /* sizes to its segments even as a stretched flex or grid item */
+  width: fit-content;
+  max-width: 100%;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--line);
@@ -36,6 +39,7 @@
 }
 .fill {
   display: flex;
+  width: 100%;
   flex-wrap: nowrap;
 }
 .fill .segment {

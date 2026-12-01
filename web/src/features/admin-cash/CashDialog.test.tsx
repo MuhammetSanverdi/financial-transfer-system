@@ -79,7 +79,7 @@ describe('CashDialog', () => {
     await user.click(await screen.findByRole('button', { name: 'Para yatır / çek' }));
     const dialog = await screen.findByRole('dialog', { name: 'Para yatır / çek' });
 
-    expect(within(dialog).getByRole('combobox', { name: 'Müşteri' })).toHaveTextContent('Müşteri seçin');
+    expect(within(dialog).getByRole('combobox', { name: 'Müşteri' })).toHaveAttribute('placeholder', 'Müşteri seçin');
     expect(dialog).not.toHaveTextContent('Tüm sistem');
     const accountBox = within(dialog).getByRole('combobox', { name: 'Hesap' });
     expect(accountBox).toBeDisabled();

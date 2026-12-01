@@ -22,6 +22,7 @@ import {
   Menu,
   Plus,
   Printer,
+  Search,
   SlidersHorizontal,
   TriangleAlert,
   Users,
@@ -42,6 +43,7 @@ function icon(Lucide: LucideIcon, defaultSize: number) {
 export const IconChevron = icon(ChevronDown, 16);
 export const IconCheck = icon(Check, 16);
 export const IconClose = icon(X, 18);
+export const IconSearch = icon(Search, 16);
 export const IconOk = icon(CircleCheck, 18);
 export const IconWarn = icon(TriangleAlert, 18);
 export const IconHome = icon(House, 17);

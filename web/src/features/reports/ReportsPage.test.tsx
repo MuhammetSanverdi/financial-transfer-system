@@ -156,12 +156,18 @@ describe('ReportsPage', () => {
     await user.click(screen.getByRole('combobox', { name: 'Müşteri' }));
     await user.click(await screen.findByRole('option', { name: /Mehmet Kaya/ }));
 
-    await screen.findByRole('button', { name: 'Kapsamı temizle' });
+    await screen.findByRole('button', { name: 'Müşteriyi temizle' });
+    expect(screen.getByRole('combobox', { name: 'Müşteri' })).toHaveValue('Mehmet Kaya');
     expect(screen.queryByText('İç transfer hacmi')).not.toBeInTheDocument();
     const statsUrls = fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('transaction-stats'));
     expect(statsUrls.at(-1)).toContain('customerId=c9');
     expect(statsUrls[0]).not.toContain('customerId');
     // /api/accounts/me is customer-only; an admin must not call it.
     expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith('/api/accounts/me'))).toBe(false);
+
+    // Clearing the customer goes back to the whole system.
+    await user.click(screen.getByRole('button', { name: 'Müşteriyi temizle' }));
+    expect(screen.getByRole('combobox', { name: 'Müşteri' })).toHaveValue('');
+    expect(await screen.findByText('İç transfer hacmi')).toBeInTheDocument();
   });
 });
