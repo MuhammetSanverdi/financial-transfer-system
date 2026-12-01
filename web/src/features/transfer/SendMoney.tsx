@@ -1,13 +1,18 @@
 import { createContext, useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
+import { formatAmount } from '../../lib/money';
 import { useToast } from '../../ui/Toast';
 import { emptyDraft, type TransferDraft } from './TransferFlow';
 import { TransferModal } from './TransferModal';
 import { isUnknownOutcome } from './useMoneyIntent';
 import { useTransferIntent } from './useTransferIntent';
 
+// A new transfer filled from an earlier one (e.g. "Yeniden gönder" on a failed receipt).
+export type SendMoneyPrefill = { targetAccountNumber: string; amount: number; description: string | null };
+
 export type SendMoneyOptions = {
   sourceAccountId?: string;
+  prefill?: SendMoneyPrefill;
   // Gets focus back on close; defaults to the focused element (Safari does not focus buttons on tap).
   opener?: HTMLElement | null;
 };
@@ -31,6 +36,11 @@ export function SendMoneyProvider({ children }: { children: ReactNode }) {
   function open(options: SendMoneyOptions = {}) {
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     returnFocus.current = options.opener ?? focused;
+    // A pending unknown outcome keeps its draft: reopening must resend that body under its key, not a new one.
+    if (options.prefill && !intent.uncertain) {
+      const { targetAccountNumber, amount, description } = options.prefill;
+      setDraft({ ...emptyDraft, target: targetAccountNumber, amountText: formatAmount(amount), description: description ?? '' });
+    }
     setOpened({ fromId: options.sourceAccountId ?? null });
   }
 

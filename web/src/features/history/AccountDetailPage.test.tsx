@@ -63,7 +63,7 @@ describe('AccountDetailPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Vadesiz TL' })).toBeInTheDocument();
     // A way back to the list, and the breadcrumb names the account.
-    expect(screen.getByRole('link', { name: '← Hesaplarım' })).toHaveAttribute('href', '/hesaplar');
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Hesaplarım' })).toHaveAttribute('href', '/hesaplar');
     // The top bar is the first header; panels have their own.
     expect(screen.getAllByRole('banner')[0]).toHaveTextContent('Bireysel/Hesaplarım/Vadesiz TL');
     // The owner sees the full number here.
@@ -73,12 +73,17 @@ describe('AccountDetailPage', () => {
 
     const out = await screen.findByRole('link', { name: 'Giden transfer' });
     expect(out).toHaveAttribute('href', '/islemler/TX-0001');
-    expect(out.closest('tr')).toHaveTextContent('•••• 5555 · Kira');
+    // Counterparty, description and the Istanbul time; the balance after it under the amount.
+    expect(out.closest('li')).toHaveTextContent('•••• 5555 · Kira · 22:41');
     // A completed row stays quiet: no status text.
-    expect(out.closest('tr')).not.toHaveTextContent('Tamamlandı');
-    expect(out.closest('tr')).toHaveTextContent('−12,34 ₺');
-    expect(out.closest('tr')).toHaveTextContent('87,76 ₺');
-    expect(screen.getByRole('link', { name: 'Gelen transfer' }).closest('tr')).toHaveTextContent('+40,00 ₺');
+    expect(out.closest('li')).not.toHaveTextContent('Tamamlandı');
+    expect(out.closest('li')).toHaveTextContent('−12,34 ₺');
+    expect(out.closest('li')).toHaveTextContent('Bakiye 87,76');
+    expect(screen.getByRole('link', { name: 'Gelen transfer' }).closest('li')).toHaveTextContent('+40,00 ₺');
+    // Rows sit under their Istanbul day; the newest completed row gives the day's closing balance.
+    const day = out.closest('section')!;
+    expect(within(day).getByRole('heading', { level: 3 })).toHaveTextContent(/30 Kasım/);
+    expect(day).toHaveTextContent('Gün sonu 87,76 ₺');
     expect(screen.getByText('2 gösteriliyor')).toBeInTheDocument();
 
     const first = historyRequests(fetchMock)[0];
@@ -88,13 +93,15 @@ describe('AccountDetailPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Daha fazla göster' }));
 
-    const failed = (await screen.findByRole('link', { name: 'Para çekme' })).closest('tr')!;
+    const failed = (await screen.findByRole('link', { name: 'Para çekme' })).closest('li')!;
     expect(failed).toHaveTextContent('✕ Gerçekleşmedi · yetersiz bakiye');
     expect(failed).toHaveTextContent('500,00 ₺');
     expect(failed).not.toHaveTextContent('−500,00');
+    expect(failed).toHaveTextContent('Bakiye değişmedi');
     expect(screen.getByText('3 gösteriliyor')).toBeInTheDocument();
-    // Earlier rows stay; the new page is appended after them.
-    const links = within(screen.getByRole('table')).getAllByRole('link').map((l) => l.textContent);
+    // Earlier rows stay; the new page's row on the same day joins that day's group.
+    expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+    const links = within(failed.closest('section')!).getAllByRole('link').map((l) => l.textContent);
     expect(links).toEqual(['Giden transfer', 'Gelen transfer', 'Para çekme']);
     expect(screen.queryByRole('button', { name: 'Daha fazla göster' })).not.toBeInTheDocument();
   });

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { IconArrow, IconCard, IconChart, IconClock, IconHome, IconLock, IconRows, IconUsers } from '../ui/icons';
+import { IconBatch, IconCard, IconChart, IconClock, IconHome, IconLock, IconSend, IconUsers } from '../ui/icons';
 
 // `tab`: the short label when the item is a phone tab; other items go to the phone "Menü" sheet.
 export type MenuLink = { to: string; label: string; icon: ReactNode; tab?: string };
@@ -24,8 +24,8 @@ const customerMenu: Menu = {
     {
       label: 'Para',
       items: [
-        { action: 'sendMoney', label: 'Para gönder', icon: <IconArrow />, tab: 'Gönder' },
-        { to: '/toplu-transfer', label: 'Toplu transfer', icon: <IconRows /> },
+        { action: 'sendMoney', label: 'Para gönder', icon: <IconSend size={17} />, tab: 'Gönder' },
+        { to: '/toplu-transfer', label: 'Toplu transfer', icon: <IconBatch size={17} /> },
       ],
     },
     { label: 'Kayıtlar', items: [{ to: '/raporlar', label: 'Raporlar', icon: <IconChart />, tab: 'Raporlar' }] },

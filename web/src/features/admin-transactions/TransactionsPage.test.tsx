@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../../api/session';
@@ -52,7 +52,42 @@ describe('TransactionsPage', () => {
   it('TransactionsPage_Rows_ShowBothPartiesMasked', async () => {
     renderApp('/yonetim/islemler');
 
-    expect(await screen.findByText('•••• 1234 → •••• 5678 · Kira')).toBeInTheDocument();
+    const row = (await screen.findByText('•••• 1234 → •••• 5678')).closest('tr')!;
+    expect(row).toHaveTextContent('Kira');
+    expect(row).toHaveTextContent('TX-0001');
+    // Rows sit under their Istanbul day.
+    expect(screen.getByRole('columnheader', { name: /30 Kasım/ })).toBeInTheDocument();
+  });
+
+  it('TransactionsPage_Kpis_FromStatsPerCurrency', async () => {
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/transactions': json({ data: historyPage([adminItem]) }),
+        'GET /api/reports/transaction-stats': json({
+          data: {
+            byType: [
+              { type: 'Transfer', currency: 'TRY', completedCount: 3, failedCount: 1, completedAmount: 100.1, failedAmount: 50 },
+              { type: 'Deposit', currency: 'TRY', completedCount: 1, failedCount: 0, completedAmount: 0.2, failedAmount: 0 },
+              { type: 'Transfer', currency: 'USD', completedCount: 1, failedCount: 0, completedAmount: 40, failedAmount: 0 },
+            ],
+            totalCompleted: 5,
+            totalFailed: 1,
+            successRate: 0.83,
+          },
+        }),
+      }),
+    );
+    renderApp('/yonetim/islemler?from=2026-11-01&to=2026-11-30');
+
+    const kpis = await screen.findByRole('region', { name: 'Göstergeler · 01.11.2026 – 30.11.2026' });
+    expect(await within(kpis).findByText('Hacim · TL')).toBeInTheDocument();
+    expect(kpis).toHaveTextContent('İşlem sayısı6');
+    expect(kpis).toHaveTextContent('Gerçekleşmeyen1');
+    // Volumes per currency, summed in cents, never across currencies.
+    expect(within(kpis).getByText('Hacim · TL').parentElement).toHaveTextContent('100,30 ₺');
+    expect(within(kpis).getByText('Hacim · USD').parentElement).toHaveTextContent('40,00 USD');
+    const stats = fetchMock.mock.calls.map((c) => c[0] as string).find((u) => u.includes('transaction-stats'))!;
+    expect(new URL(stats, 'http://x').searchParams.get('from')).toBe('2026-11-01');
   });
 
   it('TransactionsPage_CashRows_ShowOneSide', async () => {
@@ -67,12 +102,17 @@ describe('TransactionsPage', () => {
 
   it('TransactionsPage_ClearFilters_KeepsCustomerScope', async () => {
     const user = userEvent.setup();
-    const router = renderApp('/yonetim/islemler?type=Deposit&customer=c9&customerName=Mehmet+Kaya');
+    const router = renderApp('/yonetim/islemler?type=Deposit&status=Failed&customer=c9&customerName=Mehmet+Kaya');
 
-    await screen.findByText('•••• 1234 → •••• 5678 · Kira');
-    await user.click(screen.getByRole('button', { name: 'Filtreleri temizle' }));
-
+    await screen.findByText('•••• 1234 → •••• 5678');
+    // The type filter is the segment; "Tümü" clears it and keeps the customer scope.
+    await user.click(screen.getByRole('button', { name: 'Tümü' }));
     await waitFor(() => expect(router.state.location.search).not.toContain('type='));
+    expect(router.state.location.search).toContain('customer=c9');
+
+    // "Tümünü temizle" under the chips drops the filters first, the scope stays.
+    await user.click(screen.getByRole('button', { name: 'Tümünü temizle' }));
+    await waitFor(() => expect(router.state.location.search).not.toContain('status='));
     expect(router.state.location.search).toContain('customer=c9');
   });
 

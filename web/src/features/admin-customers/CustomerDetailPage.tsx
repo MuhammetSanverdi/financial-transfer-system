@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../../api/errors';
 import { useCustomer, type Account } from '../../api/queries';
+import { BackLink } from '../../app/BackLink';
 import { NotFound } from '../../app/NotFound';
 import { maskAccountNumber } from '../../lib/accountNumber';
 import { formatDay } from '../../lib/dates';
@@ -46,9 +47,7 @@ export function CustomerDetailPage() {
     <div className={page.page}>
       <div className={`${page.head} ${styles.head}`}>
         <div>
-          <Link to="/yonetim/musteriler" className={page.back}>
-            ← Müşteriler
-          </Link>
+          <BackLink to="/yonetim/musteriler" label="Müşteriler" />
           <h1 className={page.title}>
             {c.firstName} {c.lastName}
           </h1>

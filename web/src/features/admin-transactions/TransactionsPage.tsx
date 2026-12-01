@@ -1,23 +1,32 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAllTransactions } from '../../api/queries';
+import { lastDays } from '../../lib/dates';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
-import { Panel } from '../../ui/Panel';
+import { IconCash } from '../../ui/icons';
+import { usePhone } from '../../ui/usePhone';
 import { CashDialog } from '../admin-cash/CashDialog';
 import { LoadError, Loading } from '../accounts/states';
-import { HistoryFilters } from '../history/HistoryFilters';
-import { HistoryTable } from '../history/HistoryTable';
+import { DayGroupedList } from '../history/DayGroupedList';
+import { HistoryControls } from '../history/HistoryControls';
 import { LoadMore } from '../history/LoadMore';
 import { emptyFilter, narrows, readFilter, toApiFilter, writeFilter, type HistoryFilter } from '../history/historyFilter';
 import { emptyScope, ScopePicker, type Scope } from '../reports/ScopePicker';
+import { AdminTable } from './AdminTable';
+import { KpiStrip } from './KpiStrip';
 import page from '../../app/Page.module.css';
 import styles from './AdminTransactions.module.css';
 
+const showDate = (day: string) => day.split('-').reverse().join('.');
+
 /** Admin: all transactions; filters and the customer scope live in the URL. */
 export function TransactionsPage() {
+  const phone = usePhone();
   const [params, setParams] = useSearchParams();
   const [cashOpen, setCashOpen] = useState(false);
+  // Fixed for the page's lifetime so the stats query key stays stable.
+  const [now] = useState(() => new Date());
   const filter = readFilter(params);
   const api = toApiFilter(filter);
   const customerId = params.get('customer') ?? '';
@@ -36,7 +45,13 @@ export function TransactionsPage() {
   // Filters go first; the customer scope only once no filter is left ("Kapsamı temizle" drops it explicitly).
   const clear = () => write(emptyFilter, narrows(filter) ? scope.customer : null);
 
+  // The figures follow the list's date range (the stats report needs both ends), else the last 30 days.
+  const ranged = api.ok && filter.from !== '' && filter.to !== '';
+  const statsRange = ranged ? { from: filter.from, to: filter.to } : lastDays(now, 30);
+  const rangeLabel = ranged ? `${showDate(filter.from)} – ${showDate(filter.to)}` : 'Son 30 gün';
+
   const items = history.data?.pages.flatMap((p) => p.items) ?? [];
+  const grouped = filter.sort === 'CreatedAt';
 
   let body;
   if (!api.ok)
@@ -54,9 +69,13 @@ export function TransactionsPage() {
   else
     body = (
       <>
-        <div className={styles.scroll}>
-          <HistoryTable items={items} sort={filter} admin />
-        </div>
+        {phone ? (
+          <DayGroupedList items={items} variant="admin" grouped={grouped} />
+        ) : (
+          <div className={styles.scroll}>
+            <AdminTable items={items} grouped={grouped} sortedBy={filter.sort} dir={filter.dir} />
+          </div>
+        )}
         <LoadMore
           count={items.length}
           hasMore={history.hasNextPage}
@@ -72,19 +91,26 @@ export function TransactionsPage() {
       <div className={`${page.head} ${styles.head}`}>
         <div>
           <h1 className={page.title}>İşlemler</h1>
-          <p className={page.sub}>Sistemdeki tüm işlemler.</p>
+          <p className={page.sub}>{customerId ? `${customerName} · tüm hesapları` : 'Tüm müşteriler'}</p>
         </div>
-        <Button variant="primary" onClick={() => setCashOpen(true)}>
+        <Button variant="primary" size="lg" onClick={() => setCashOpen(true)}>
+          <IconCash />
           Para yatır / çek
         </Button>
       </div>
-      <Panel title="Tüm işlemler" padded={false}>
+      <KpiStrip range={statsRange} customerId={customerId} rangeLabel={rangeLabel} />
+      <section className={styles.list} aria-label="Tüm işlemler">
         <div className={styles.scope}>
           <ScopePicker scope={scope} requireAccount={false} showAccount={false} onChange={(s) => write(filter, s.customer)} />
         </div>
-        <HistoryFilters filter={filter} errors={api.ok ? {} : api.errors} onChange={(next) => write(next, scope.customer)} />
+        <HistoryControls
+          filter={filter}
+          errors={api.ok ? {} : api.errors}
+          onChange={(next) => write(next, scope.customer)}
+          onClear={clear}
+        />
         {body}
-      </Panel>
+      </section>
       <CashDialog open={cashOpen} onClose={() => setCashOpen(false)} />
     </div>
   );

@@ -137,3 +137,79 @@ export const IconRight = ({ size = 18 }: IconProps) => (
     <path d="M9 6l6 6-6 6" />
   </Svg>
 );
+
+// Money flow: out (↗), in (↙), cash in and out, between accounts.
+export const IconSend = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M7 17 17 7M8 7h9v9" />
+  </Svg>
+);
+
+export const IconReceive = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M17 7 7 17M16 17H7V8" />
+  </Svg>
+);
+
+export const IconDeposit = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </Svg>
+);
+
+export const IconWithdraw = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M12 20V9M7 14l5-5 5 5M5 4h14" />
+  </Svg>
+);
+
+export const IconSwap = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" />
+  </Svg>
+);
+
+export const IconBatch = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M4 6h16M4 12h16M4 18h10M17 16l2 2-2 2" />
+  </Svg>
+);
+
+export const IconPlus = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+);
+
+export const IconFilter = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M4 6h16M7 12h10M10 18h4" />
+  </Svg>
+);
+
+export const IconDownload = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </Svg>
+);
+
+export const IconPrint = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M7 9V3h10v6" />
+    <rect x="4" y="9" width="16" height="8" rx="2" />
+    <path d="M7 14h10v7H7z" />
+  </Svg>
+);
+
+export const IconLogout = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />
+  </Svg>
+);
+
+export const IconCash = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <rect x="3" y="6" width="18" height="12" rx="2" />
+    <circle cx="12" cy="12" r="2.5" />
+  </Svg>
+);

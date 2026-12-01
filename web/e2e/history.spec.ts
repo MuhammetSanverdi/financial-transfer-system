@@ -18,21 +18,20 @@ test('history_filterAndLoadMore', async ({ customer, admin }) => {
   expect(total).toBeGreaterThan(PAGE_SIZE);
 
   await navigate(page, `/hesaplar/${account.id}`);
-  const rows = page.locator('table tbody tr');
+  const rows = page.locator('[data-tx-row]');
   await expect(rows).toHaveCount(PAGE_SIZE);
   await page.getByRole('button', { name: 'Daha fazla göster' }).click();
   await expect(rows).toHaveCount(Math.min(total, 2 * PAGE_SIZE));
 
-  // Filter by type: URL carries it, every row is a deposit and the count matches the API.
-  await page.getByRole('combobox', { name: 'Tür' }).click();
-  await page.getByRole('option', { name: 'Para yatırma' }).click();
+  // Filter by type with the segment: URL carries it, every row is a deposit and the count matches the API.
+  await page.getByRole('group', { name: 'İşlem türü' }).getByRole('button', { name: 'Yatırma' }).click();
   await expect(page).toHaveURL(/type=Deposit/);
   const deposits = (await api.history(account.id, '&Type=Deposit')).items.length;
   await expect(rows).toHaveCount(Math.min(deposits, PAGE_SIZE));
   const titles = await rows.getByRole('link').allTextContents();
   expect(titles.every((t) => t === 'Para yatırma')).toBe(true);
 
-  await page.getByRole('button', { name: 'Filtreleri temizle' }).click();
+  await page.getByRole('group', { name: 'İşlem türü' }).getByRole('button', { name: 'Tümü' }).click();
   await expect(page).not.toHaveURL(/type=/);
   // The unfiltered list comes back with the pages already loaded.
   await expect(rows).toHaveCount(Math.min(total, 2 * PAGE_SIZE));
@@ -44,8 +43,9 @@ test('history_datePicker_keyboardAndToday', async ({ customer }) => {
   const account = mainTry(await api.myAccounts());
   await navigate(page, `/hesaplar/${account.id}`);
 
-  // Keyboard: the calendar opens on today; ArrowLeft + Enter picks yesterday.
-  const from = page.getByRole('button', { name: /Başlangıç/ });
+  // Keyboard: the calendar opens on today; ArrowLeft + Enter picks yesterday. At 1280 px the filters sit beside the list.
+  const filters = page.getByRole('region', { name: 'Filtreler' });
+  const from = filters.getByRole('button', { name: /Başlangıç/ });
   await from.click();
   const dialog = page.getByRole('dialog', { name: 'Başlangıç' });
   await expect(dialog).toBeVisible();
@@ -61,7 +61,7 @@ test('history_datePicker_keyboardAndToday', async ({ customer }) => {
   await expect(from).toContainText(`${d}.${m}.${y}`);
 
   // "to" may start on "from"; "Bugün" picks today.
-  await page.getByRole('button', { name: /Bitiş/ }).click();
+  await filters.getByRole('button', { name: /Bitiş/ }).click();
   const toDialog = page.getByRole('dialog', { name: 'Bitiş' });
   await expect(toDialog.locator(`[data-day="${picked}"]`)).not.toHaveAttribute('aria-disabled', 'true');
   await toDialog.getByRole('button', { name: 'Bugün' }).click();
@@ -74,6 +74,8 @@ test('history_datePicker_keyboardAndToday', async ({ customer }) => {
   await expect(dialog).toBeHidden();
   await expect(from).toBeFocused();
 
-  await page.getByRole('button', { name: 'Filtreleri temizle' }).click();
+  // Each active filter is a chip; "Tümünü temizle" drops them all.
+  await expect(page.getByRole('group', { name: 'Etkin filtreler' })).toContainText(`Başlangıç: ${d}.${m}.${y}`);
+  await page.getByRole('button', { name: 'Tümünü temizle' }).click();
   await expect(page).not.toHaveURL(/from=/);
 });

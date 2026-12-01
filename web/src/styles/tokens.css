@@ -20,3 +20,7 @@
   --radius-dialog: 14px;
   --shadow-float: 0 18px 48px -20px rgba(0, 0, 0, 0.9);
 }
+:root {
+  --surface3: #1a1d23;
+  --radius-card: 14px;
+}

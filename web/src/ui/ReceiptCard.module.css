@@ -1,0 +1,200 @@
+.receipt {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.top {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 28px 20px 22px;
+  text-align: center;
+}
+.status {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface3);
+  color: var(--ink);
+}
+.status svg {
+  stroke-width: 2;
+}
+.receipt[data-outcome='failed'] .status {
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  color: var(--danger);
+}
+/* the heading reads as a caption over the amount */
+.top > h1,
+.top > h2,
+.top > p:not(.when) {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 500;
+}
+.top > h1:focus,
+.top > h2:focus {
+  outline: none;
+}
+.amount {
+  font-size: 38px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.receipt[data-outcome='failed'] .amount {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+  text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.when {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+/* a torn-off line with half circles cut into both edges */
+.perf {
+  position: relative;
+  height: 1px;
+  margin: 0 18px;
+  border-top: 1px dashed var(--line-strong);
+}
+.perf::before,
+.perf::after {
+  content: '';
+  position: absolute;
+  top: -10px;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--receipt-cut, var(--bg));
+}
+.perf::before {
+  left: -29px;
+}
+.perf::after {
+  right: -29px;
+}
+.rows {
+  margin: 0;
+  padding: 10px 20px 6px;
+}
+.row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.row dt {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+.row dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.reason {
+  margin: 0 20px 6px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+  font-size: 14px;
+}
+.reason b {
+  color: var(--danger);
+  font-weight: 600;
+}
+.notes {
+  display: grid;
+  gap: 6px;
+  padding: 0 20px 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.notes p {
+  margin: 0;
+}
+.actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 8px;
+  padding: 14px 20px 20px;
+}
+
+.flat {
+  max-width: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.flat .top {
+  padding-top: 4px;
+}
+.flat .perf {
+  margin: 0;
+}
+.flat .perf::before,
+.flat .perf::after {
+  display: none;
+}
+.flat .rows,
+.flat .notes {
+  padding-left: 0;
+  padding-right: 0;
+}
+.flat .reason {
+  margin-left: 0;
+  margin-right: 0;
+}
+.flat .actions {
+  padding: 14px 0 0;
+}
+
+@media (max-width: 599.98px) {
+  .amount {
+    font-size: 32px;
+  }
+  .top {
+    padding: 22px 16px 18px;
+  }
+  .rows {
+    padding: 8px 16px 4px;
+  }
+  .actions {
+    padding: 12px 16px 16px;
+  }
+}
+
+@media print {
+  .receipt {
+    max-width: none;
+    border-color: #ccc;
+  }
+  .perf::before,
+  .perf::after {
+    display: none;
+  }
+}

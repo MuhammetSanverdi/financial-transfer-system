@@ -166,7 +166,7 @@ describe('BatchTransferPage', () => {
     await user.click(screen.getByRole('button', { name: 'Onayla ve gönder' }));
 
     expect(await screen.findByRole('heading', { name: 'Toplu transfer gerçekleşmedi' })).toBeInTheDocument();
-    expect(screen.getByText(/Gerçekleşmedi · •••• 4247 · hesap pasif/)).toBeInTheDocument();
+    expect(screen.getByText(/•••• 4247 · hesap pasif/)).toBeInTheDocument();
     expect(screen.queryByText(A)).not.toBeInTheDocument();
     expect(screen.getByLabelText('1. tutar')).toHaveValue('10');
   });

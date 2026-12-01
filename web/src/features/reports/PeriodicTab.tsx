@@ -7,7 +7,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
 import { LoadError, Loading } from '../accounts/states';
-import { Segmented } from './Segmented';
+import { Segmented } from '../../ui/Segmented';
 import styles from './Reports.module.css';
 
 const PERIODS: { value: ReportPeriod; label: string }[] = [

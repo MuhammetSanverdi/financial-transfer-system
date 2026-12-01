@@ -5,6 +5,37 @@ const timeFormat = new Intl.DateTimeFormat('tr-TR', { timeZone, hour: '2-digit',
 const monthFormat = new Intl.DateTimeFormat('tr-TR', { timeZone, month: 'long', year: 'numeric' });
 const isoDayFormat = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
 
+const dayMonthFormat = new Intl.DateTimeFormat('tr-TR', { timeZone, day: 'numeric', month: 'long' });
+const dayMonthYearFormat = new Intl.DateTimeFormat('tr-TR', { timeZone, day: 'numeric', month: 'long', year: 'numeric' });
+const weekdayFormat = new Intl.DateTimeFormat('tr-TR', { timeZone, weekday: 'long' });
+
+// "18:53" in Istanbul time.
+export function formatTime(iso: string): string {
+  return timeFormat.format(new Date(iso));
+}
+
+// "1 Aralık 2026 Salı · 18:53 TSİ", the receipt's date line.
+export function formatLongDateTime(iso: string): string {
+  const date = new Date(iso);
+  return `${dayMonthYearFormat.format(date)} ${weekdayFormat.format(date)} · ${timeFormat.format(date)} TSİ`;
+}
+
+export type DayLabel = { lead: string; rest: string };
+
+// Heading of a day in a list: "Bugün · 1 Aralık Salı", "Dün · …", else "25 Kasım · Salı" (year added when not this year).
+export function dayLabel(day: string, now: Date): DayLabel {
+  // Noon UTC is the same calendar day in Istanbul.
+  const date = new Date(`${day}T12:00:00Z`);
+  const today = toBusinessDate(now);
+  const yesterday = lastDays(now, 2).from;
+  const dayMonth = dayMonthFormat.format(date);
+  const weekday = weekdayFormat.format(date);
+  if (day === today) return { lead: 'Bugün', rest: `${dayMonth} ${weekday}` };
+  if (day === yesterday) return { lead: 'Dün', rest: `${dayMonth} ${weekday}` };
+  const lead = day.slice(0, 4) === today.slice(0, 4) ? dayMonth : dayMonthYearFormat.format(date);
+  return { lead, rest: weekday };
+}
+
 export function formatDay(iso: string): string {
   return dayFormat.format(new Date(iso));
 }

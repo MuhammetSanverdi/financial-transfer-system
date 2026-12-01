@@ -1,10 +1,14 @@
+/*
+  < 600px: full-width top bar and the tab bar (TabBar.tsx).
+  600–1023px: an icon rail (labels stay for screen readers).
+  >= 1024px: the full side menu. Content is at most 1200px wide and centred.
+  --gutter is the content's distance from the screen edge on a phone; --sticky-top the top bar's bottom edge.
+*/
 .shell {
+  --gutter: 16px;
+  --sticky-top: calc(56px + env(safe-area-inset-top));
   position: relative;
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
   min-height: 100vh;
-  padding: 14px;
 }
 /* one faint light, top right */
 .shell::before {
@@ -26,25 +30,28 @@
 }
 
 .side {
-  position: sticky;
-  top: 14px;
-  flex: 0 0 232px;
-  display: flex;
-  flex-direction: column;
-  height: calc(100vh - 28px);
-  padding: 18px 12px;
-  overflow-y: auto;
-  border-radius: 16px;
+  display: none;
 }
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   padding: 2px 12px 4px;
+}
+.logo {
+  display: none;
+}
+.brandText {
+  display: flex;
+  flex-direction: column;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 .section {
-  padding: 0 12px;
   font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
   color: color-mix(in srgb, var(--ink) 72%, transparent);
 }
 .group {
@@ -69,11 +76,12 @@
 }
 
 .item {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  height: 38px;
+  min-height: 44px;
   padding: 0 12px;
   border: 0;
   border-radius: 10px;
@@ -87,6 +95,9 @@
   transition:
     background 160ms,
     color 160ms;
+}
+.item svg {
+  flex: 0 0 auto;
 }
 .item:hover {
   color: var(--ink);
@@ -108,35 +119,38 @@
 }
 
 .column {
-  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
   min-width: 0;
 }
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 52px;
-  padding: 0 8px 0 18px;
-  border-radius: 14px;
+  min-height: calc(56px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  background-color: rgba(20, 22, 27, 0.78);
 }
 .crumb {
   min-width: 0;
   overflow: hidden;
-  font-size: 13px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: color-mix(in srgb, var(--ink) 72%, transparent);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
 }
 .crumbSep {
   margin: 0 6px;
 }
-.crumbCurrent {
-  font-weight: 600;
-  color: var(--ink);
+/* phone: only the page title */
+.crumbSection:not(:last-child),
+.crumbSep {
+  display: none;
 }
 .user {
   display: flex;
@@ -145,65 +159,193 @@
   gap: 8px;
 }
 .name {
-  padding: 0 8px;
-  border-left: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  display: none;
+  font-size: 14px;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface3);
+  font-size: 12px;
   font-weight: 600;
+}
+.logout {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.logout:hover {
+  background: var(--surface3);
+}
+.logout:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.desktopOnly {
+  display: none;
 }
 
 .main {
   min-width: 0;
+  padding: 16px var(--gutter) 24px;
   outline: none;
 }
 .main h1:focus {
   outline: none;
 }
-.main {
-  padding-bottom: 24px;
+/* room for the tab bar: 66px bar + 10px gap + 20px air */
+.withTabs {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+.content {
+  max-width: 1200px;
+  margin: 0 auto;
 }
 
-/* Phone: a floating header pill with the page title; the tab bar (TabBar.tsx) is the navigation. */
-@media (max-width: 959.98px) {
+/* tablet: icon rail, no tab bar */
+@media (min-width: 600px) {
   .shell {
-    padding: calc(10px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0
-      max(10px, env(safe-area-inset-left));
+    --sticky-top: 68px;
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    padding: 12px;
   }
-  .side,
-  .desktopOnly {
-    display: none;
+  .restricted {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    position: sticky;
+    top: 12px;
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 24px);
+    padding: 12px 8px;
+    overflow-y: auto;
+    border-radius: 16px;
+  }
+  .brand {
+    justify-content: center;
+    padding: 0 0 6px;
+  }
+  .logo {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--surface3);
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .brandText,
+  .group,
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .item {
+    justify-content: center;
+    padding: 0;
+  }
+  .dot {
+    position: absolute;
+    top: 8px;
+    right: 8px;
   }
   .topbar {
-    position: sticky;
-    top: calc(10px + env(safe-area-inset-top));
-    z-index: 5;
-    min-height: 48px;
-    padding: 0 4px 0 16px;
-    background-color: rgba(20, 22, 27, 0.78);
+    top: 12px;
+    min-height: 56px;
+    padding: 0 8px 0 18px;
+    border-radius: 14px;
+    background-color: rgba(20, 22, 27, 0.62);
   }
   .crumb {
-    color: var(--ink);
-    font-size: 16px;
-    font-weight: 700;
+    color: color-mix(in srgb, var(--ink) 72%, transparent);
+    font-size: 14px;
+    font-weight: 400;
   }
   .crumbSection:not(:last-child),
   .crumbSep {
-    display: none;
+    display: inline;
   }
   .crumbCurrent {
-    font-weight: inherit;
+    color: var(--ink);
+    font-weight: 600;
   }
-  /* room for the tab bar: 66px bar + 10px gap + 20px air */
+  .desktopOnly {
+    display: inline;
+  }
+  .main {
+    padding: 20px 12px 40px;
+  }
   .withTabs {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom));
-  }
-}
-@media (max-width: 599.98px) {
-  .name {
-    display: none;
+    padding-bottom: 40px;
   }
 }
 
-@media (pointer: coarse) {
+/* laptop: the full side menu */
+@media (min-width: 1024px) {
+  .shell {
+    --sticky-top: 70px;
+    grid-template-columns: 248px minmax(0, 1fr);
+    gap: 16px;
+    padding: 14px;
+  }
+  .restricted {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    top: 14px;
+    height: calc(100vh - 28px);
+    padding: 18px 12px;
+  }
+  .brand {
+    justify-content: flex-start;
+    padding: 2px 12px 4px;
+  }
+  .logo {
+    display: none;
+  }
+  .brandText,
+  .group,
+  .label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
   .item {
-    height: 44px;
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+  .dot {
+    position: static;
+  }
+  .topbar {
+    top: 14px;
+  }
+  .name {
+    display: inline;
+  }
+  .main {
+    padding: 24px 14px 48px;
   }
 }

@@ -66,7 +66,7 @@ test('admin_passivatesAccount_transferToItFails', async ({ admin, customer }) =>
 
   const failed = page.getByRole('dialog', { name: 'Transfer gerçekleşmedi' });
   await expect(failed).toBeVisible();
-  await expect(failed.getByText('Gerçekleşmedi · hesap pasif')).toBeVisible();
+  await expect(failed.getByText('Neden: hesap pasif.')).toBeVisible();
   await failed.getByRole('button', { name: 'Kapat', exact: true }).click();
   expect((await api.account(before.id)).balance).toBeCloseTo(before.balance, 2);
   const rows = (await api.history(before.id)).items.filter((t) => t.description === description);

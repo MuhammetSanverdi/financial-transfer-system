@@ -121,7 +121,7 @@ test('session_expiredTokenWithParallelQueries_singleRefresh_thenLoginOnFailure',
   await login(page, demo(5), DEMO_PASSWORD);
   // The overview's queries all hit 401 together, share one refresh, then succeed.
   await expect(page.getByRole('heading', { name: 'Hesaplarım', level: 2 })).toBeVisible();
-  await expect(page.locator('section').filter({ hasText: 'Son işlemler' }).getByRole('table')).toBeVisible();
+  await expect(page.locator('section').filter({ hasText: 'Son hareketler' }).locator('[data-tx-row]').first()).toBeVisible();
   expect(rejected).toBeGreaterThan(1);
   expect(refreshes - refreshesAtLogin).toBe(1);
 

@@ -33,6 +33,7 @@ describe('HistoryFilters', () => {
     );
     const router = renderApp('/hesaplar/a1');
     await screen.findByRole('link', { name: 'Giden transfer' });
+    await user.click(screen.getByRole('button', { name: /^Filtrele/ }));
 
     // Turkish input is accepted and sent in API form.
     await user.type(screen.getByLabelText('En az tutar'), '1.250,50');
@@ -60,6 +61,7 @@ describe('HistoryFilters', () => {
     );
     const router = renderApp('/hesaplar/a1');
     await screen.findByRole('link', { name: 'Giden transfer' });
+    await user.click(screen.getByRole('button', { name: /^Filtrele/ }));
 
     await user.type(screen.getByLabelText('En az tutar'), '12,345{Enter}');
 
@@ -82,6 +84,7 @@ describe('HistoryFilters', () => {
     );
     const router = renderApp('/hesaplar/a1');
     await screen.findByRole('link', { name: 'Giden transfer' });
+    await user.click(screen.getByRole('button', { name: /^Filtrele/ }));
 
     await user.click(screen.getByRole('button', { name: 'Daha fazla göster' }));
     expect(await screen.findByText('2 gösteriliyor')).toBeInTheDocument();
@@ -110,15 +113,13 @@ describe('HistoryFilters', () => {
     const router = renderApp('/hesaplar/a1?status=Failed');
 
     expect(await screen.findByText('Bu filtrelerle işlem yok')).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Durum' })).toHaveTextContent('Gerçekleşmedi');
-    // One in the filter bar, one in the empty state.
-    const [inBar] = screen.getAllByRole('button', { name: 'Filtreleri temizle' });
+    expect(screen.getByRole('button', { name: 'Filtrele, 1 etkin' })).toBeInTheDocument();
 
-    await user.click(inBar);
+    await user.click(screen.getByRole('button', { name: 'Filtreleri temizle' }));
 
     expect(await screen.findByRole('link', { name: 'Giden transfer' })).toBeInTheDocument();
     expect(router.state.location.search).toBe('');
-    expect(screen.queryByRole('button', { name: 'Filtreleri temizle' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Etkin filtreler' })).not.toBeInTheDocument();
   });
 
   it('HistoryFilters_PickDate_UpdatesUrlAndQuery', async () => {
@@ -134,16 +135,17 @@ describe('HistoryFilters', () => {
     );
     const router = renderApp('/hesaplar/a1?from=2026-11-10');
     await screen.findByRole('link', { name: 'Giden transfer' });
-    expect(screen.getByRole('button', { name: /Başlangıç/ })).toHaveTextContent('10.11.2026');
+    await user.click(screen.getByRole('button', { name: /^Filtrele/ }));
+    expect(within(screen.getByRole('region', { name: 'Filtreler' })).getByRole('button', { name: /Başlangıç/ })).toHaveTextContent('10.11.2026');
 
-    await user.click(screen.getByRole('button', { name: /Bitiş/ }));
+    await user.click(within(screen.getByRole('region', { name: 'Filtreler' })).getByRole('button', { name: /Bitiş/ }));
     // "to" cannot start before "from".
     expect(screen.getByRole('gridcell', { name: '9 Kasım 2026 Pazartesi' })).toHaveAttribute('aria-disabled', 'true');
     await user.click(screen.getByRole('gridcell', { name: '12 Kasım 2026 Perşembe' }));
 
     expect(router.state.location.search).toBe('?from=2026-11-10&to=2026-11-12');
     expect(historyRequests(fetchMock).at(-1)?.get('To')).toBe('2026-11-12');
-    expect(screen.getByRole('button', { name: /Bitiş/ })).toHaveTextContent('12.11.2026');
+    expect(within(screen.getByRole('region', { name: 'Filtreler' })).getByRole('button', { name: /Bitiş/ })).toHaveTextContent('12.11.2026');
   });
 
   it('HistoryFilters_ImpossibleDateInUrl_ShowsErrorAndDoesNotQuery', async () => {
@@ -162,9 +164,12 @@ describe('HistoryFilters', () => {
         'GET /api/accounts/a1/transactions': json({ data: historyPage([first]) }),
       }),
     );
+    const user = userEvent.setup();
     renderApp('/hesaplar/a1?status=Pending');
 
     await screen.findByRole('link', { name: 'Giden transfer' });
+    expect(screen.getByRole('group', { name: 'Etkin filtreler' })).toHaveTextContent('Durum: Beklemede');
+    await user.click(screen.getByRole('button', { name: /^Filtrele/ }));
     expect(screen.getByRole('combobox', { name: 'Durum' })).toHaveTextContent('Beklemede');
     expect(historyRequests(fetchMock)[0].get('Status')).toBe('Pending');
   });
@@ -183,22 +188,96 @@ describe('HistoryFilters', () => {
           'GET /api/accounts/a1/transactions': json({ data: historyPage([first]) }),
         }),
       );
-      const router = renderApp('/hesaplar/a1?type=Transfer');
+      const router = renderApp('/hesaplar/a1?type=Transfer&status=Completed');
       await screen.findByRole('link', { name: 'Giden transfer' });
 
-      // One button instead of the seven controls; the count says a filter is on.
+      // The type stays on screen as a segment; the rest sits behind one button with a count.
+      expect(screen.getByRole('button', { name: 'Transfer', pressed: true })).toBeInTheDocument();
       expect(screen.queryByLabelText('En az tutar')).not.toBeInTheDocument();
-      const open = screen.getByRole('button', { name: 'Filtrele · 1' });
-      await user.click(open);
+      await user.click(screen.getByRole('button', { name: 'Filtrele, 1 etkin' }));
       const sheet = screen.getByRole('dialog', { name: 'Filtrele' });
-      expect(within(sheet).getByRole('combobox', { name: 'Tür' })).toHaveTextContent('Transfer');
+      expect(within(sheet).getByRole('combobox', { name: 'Durum' })).toHaveTextContent('Tamamlandı');
 
       // A typed amount applies when the sheet closes, even without a blur.
       await user.type(within(sheet).getByLabelText('En az tutar'), '50');
       await user.click(within(sheet).getByRole('button', { name: 'Sonuçları göster' }));
       expect(screen.queryByRole('dialog', { name: 'Filtrele' })).not.toBeInTheDocument();
-      expect(router.state.location.search).toBe('?type=Transfer&min=50');
-      expect(screen.getByRole('button', { name: 'Filtrele · 2' })).toHaveFocus();
+      expect(router.state.location.search).toBe('?type=Transfer&status=Completed&min=50');
+      expect(screen.getByRole('button', { name: 'Filtrele, 2 etkin' })).toHaveFocus();
+    } finally {
+      // @ts-expect-error jsdom has no matchMedia
+      delete window.matchMedia;
+    }
+  });
+
+  it('HistoryFilters_TypeSegment_MapsToTypeFilter', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/accounts/a1': json({ data: account() }),
+        'GET /api/accounts/a1/transactions': json({ data: historyPage([first]) }),
+      }),
+    );
+    const router = renderApp('/hesaplar/a1');
+    await screen.findByRole('link', { name: 'Giden transfer' });
+    const segment = screen.getByRole('group', { name: 'İşlem türü' });
+    expect(within(segment).getByRole('button', { name: 'Tümü' })).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(within(segment).getByRole('button', { name: 'Yatırma' }));
+    expect(router.state.location.search).toBe('?type=Deposit');
+    expect(historyRequests(fetchMock).at(-1)?.get('Type')).toBe('Deposit');
+
+    await user.click(within(segment).getByRole('button', { name: 'Tümü' }));
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('HistoryFilters_Chips_RemoveOneFilterEach', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/accounts/a1': json({ data: account() }),
+        'GET /api/accounts/a1/transactions': json({ data: historyPage([first]) }),
+      }),
+    );
+    const router = renderApp('/hesaplar/a1?from=2026-11-01&to=2026-11-30&type=Transfer&min=100&sort=Amount');
+    await screen.findByRole('link', { name: 'Giden transfer' });
+
+    const chips = screen.getByRole('group', { name: 'Etkin filtreler' });
+    // The type has its own segment, so no chip repeats it.
+    expect(chips).toHaveTextContent('Başlangıç: 01.11.2026Bitiş: 30.11.2026En az 100,00 ₺Sıralama: Tutar: büyükten küçüğe');
+
+    await user.click(within(chips).getByRole('button', { name: 'En az 100,00 ₺ filtresini kaldır' }));
+    expect(router.state.location.search).toBe('?from=2026-11-01&to=2026-11-30&type=Transfer&sort=Amount');
+    expect(historyRequests(fetchMock).at(-1)?.has('MinAmount')).toBe(false);
+
+    await user.click(within(chips).getByRole('button', { name: 'Başlangıç: 01.11.2026 filtresini kaldır' }));
+    expect(router.state.location.search).toBe('?to=2026-11-30&type=Transfer&sort=Amount');
+
+    await user.click(within(chips).getByRole('button', { name: 'Tümünü temizle' }));
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('HistoryFilters_Wide_PanelInSideColumn', async () => {
+    window.matchMedia = vi.fn().mockImplementation((q: string) => ({
+      matches: q.includes('min-width: 1280px'),
+      media: q,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      fetchMock.mockImplementation(
+        routeFetch({
+          'GET /api/accounts/a1': json({ data: account() }),
+          'GET /api/accounts/a1/transactions': json({ data: historyPage([first]) }),
+        }),
+      );
+      renderApp('/hesaplar/a1?status=Failed');
+      await screen.findByRole('link', { name: 'Giden transfer' });
+
+      // Always open beside the list, so there is no "Filtrele" button.
+      const panel = screen.getByRole('region', { name: 'Filtreler' });
+      expect(within(panel).getByRole('combobox', { name: 'Durum' })).toHaveTextContent('Gerçekleşmedi');
+      expect(screen.queryByRole('button', { name: /^Filtrele/ })).not.toBeInTheDocument();
     } finally {
       // @ts-expect-error jsdom has no matchMedia
       delete window.matchMedia;

@@ -11,7 +11,7 @@ import page from '../../app/Page.module.css';
 import { PeriodicTab } from './PeriodicTab';
 import { DEFAULT_PRESET, defaultPeriod, PRESETS, presetRange, validateRange, type Preset } from './range';
 import { emptyScope, ScopePicker, type Scope } from './ScopePicker';
-import { Segmented } from './Segmented';
+import { Segmented } from '../../ui/Segmented';
 import { StatementTab } from './StatementTab';
 import { StatsTab } from './StatsTab';
 import styles from './Reports.module.css';
@@ -38,7 +38,8 @@ export function ReportsPage() {
   const [params, setParams] = useSearchParams();
   // Fixed for the page's lifetime so preset ranges (and query keys) stay stable.
   const [now] = useState(() => new Date());
-  const [scope, setScope] = useState<Scope>(emptyScope);
+  // An account page's "Ekstre" link preselects its account.
+  const [scope, setScope] = useState<Scope>(() => ({ ...emptyScope, accountId: params.get('hesap') ?? '' }));
   const accounts = useMyAccounts(!isAdmin);
 
   const tab = oneOf(params.get('tab'), TABS.map((t) => t.id), 'ekstre');

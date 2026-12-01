@@ -35,6 +35,13 @@ export const emptyFilter: HistoryFilter = {
 export const TYPES: readonly TransactionType[] = ['Deposit', 'Withdrawal', 'Transfer'];
 export const STATUSES: readonly TransactionStatus[] = ['Pending', 'Completed', 'Failed'];
 
+export const SORT_LABELS: Record<`${SortBy}-${SortDirection}`, string> = {
+  'CreatedAt-Desc': 'En yeni',
+  'CreatedAt-Asc': 'En eski',
+  'Amount-Desc': 'Tutar: büyükten küçüğe',
+  'Amount-Asc': 'Tutar: küçükten büyüğe',
+};
+
 // Unknown enum values in a hand-edited URL fall back to the default instead of reaching the API.
 export function readFilter(params: URLSearchParams): HistoryFilter {
   return {
@@ -63,6 +70,11 @@ export function writeFilter(filter: HistoryFilter): URLSearchParams {
 // True when the filter narrows the result (sorting does not).
 export function narrows(filter: HistoryFilter): boolean {
   return Boolean(filter.from || filter.to || filter.type || filter.status || filter.min || filter.max);
+}
+
+// Only these narrow which rows of a day are listed; a date range keeps whole days.
+export function narrowsRows(filter: HistoryFilter): boolean {
+  return Boolean(filter.type || filter.status || filter.min || filter.max);
 }
 
 export type ApiFilter = { ok: true; query: Record<string, string> } | { ok: false; errors: FilterErrors };

@@ -138,12 +138,12 @@ test('transfer_insufficientFunds_showsReasonAndHistoryRow', async ({ customer, a
 
   const failed = page.getByRole('dialog', { name: 'Transfer gerçekleşmedi' });
   await expect(failed).toBeVisible();
-  await expect(failed.getByText('Gerçekleşmedi · yetersiz bakiye')).toBeVisible();
+  await expect(failed.getByText('Neden: yetersiz bakiye.')).toBeVisible();
   expect((await api.account(before.id)).balance).toBeCloseTo(before.balance, 2);
   await failed.getByRole('button', { name: 'Kapat', exact: true }).click();
 
   await navigate(page, `/hesaplar/${before.id}`);
-  const row = page.getByRole('row').filter({ hasText: description });
+  const row = page.locator('[data-tx-row]').filter({ hasText: description });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Gerçekleşmedi');
   await expect(row).toContainText('yetersiz bakiye');
@@ -194,7 +194,7 @@ test('transferModal_fromAccountDetail_preselectsSource_balanceDropsOnce', async 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   // The page behind refreshed its balance and history.
-  await expect(page.getByRole('row').filter({ hasText: description })).toHaveCount(1);
+  await expect(page.locator('[data-tx-row]').filter({ hasText: description })).toHaveCount(1);
 
   expect((await api.account(before.id)).balance).toBeCloseTo(before.balance - amount, 2);
   const rows = (await api.history(before.id)).items.filter((t) => t.description === description);

@@ -1,141 +1,278 @@
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-}
-.actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* 1px gaps over the line colour draw the dividers, also when cells wrap */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 1px;
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--line);
-}
-.stat {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-  padding: 16px 18px;
-  background: var(--surface);
-}
-.statLabel {
-  color: var(--muted);
-  font-size: 13px;
-}
-.statValue {
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
-  text-align: left;
-}
-.statSub {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
-  gap: 16px;
-  align-items: start;
-}
 .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
   color: var(--accent);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
 }
 .link:hover {
   text-decoration: underline;
 }
-.strong {
-  color: var(--ink);
+
+/* balances + quick actions */
+.hero {
+  display: grid;
+  gap: 20px;
+}
+.balances {
+  min-width: 0;
+}
+.heroLabel {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.heroFigure {
+  font-size: 36px;
   font-weight: 600;
-  text-decoration: none;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
-.strong:hover {
-  text-decoration: underline;
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
 }
-.amount {
+.pill {
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface2);
   font-size: 15px;
   font-weight: 600;
 }
+.flow {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.flow b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.flow .flowIn,
+.flowIn {
+  color: var(--pos);
+}
+.inlineRetry {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
 
-.accounts {
+.actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.action:focus-visible {
+  outline: none;
+}
+.action:focus-visible .circle {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.circle {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface2);
+  transition: background 160ms;
+}
+.action:hover .circle {
+  background: var(--surface3);
+}
+.primary .circle {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.primary:hover .circle {
+  background: var(--accent-hover);
+}
+.primary:focus-visible .circle {
+  outline-color: var(--ink);
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.sectionTitle {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.split {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+
+/* last 30 days per currency */
+.flows {
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.account {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 12px 12px 18px;
+.flowRow {
+  padding: 14px 18px;
   border-bottom: 1px solid var(--line);
 }
-.account:hover {
-  background: var(--surface2);
-}
-.account:has(.rowLink:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-/* the name link's ::after covers the row; the copy button stays above it */
-.rowLink::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
-.rowLink:focus-visible {
-  outline: none;
-}
-.accountNumber button {
-  position: relative;
-  z-index: 1;
-}
-.chevron {
-  display: inline-flex;
-  flex: 0 0 auto;
-  color: var(--muted);
-}
-.account:last-child {
+.flowRow:last-child {
   border-bottom: 0;
 }
-.accountText {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
+.flowHead {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.flowHead b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.bar {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface3);
+}
+.bar i {
+  display: block;
+  height: 100%;
+}
+.barIn {
+  background: var(--flow-pos);
+}
+.barOut {
+  background: var(--flow-neg);
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.flowError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  color: var(--muted);
 }
 
-.scroll {
-  overflow-x: auto;
+/* the add card fills a free grid cell; on a phone and at three columns it is left out (doubled to beat .card) */
+.addCard.addCard {
+  display: none;
 }
 
-/* phone: balances full width, the two flows side by side with smaller figures */
-@media (max-width: 639px) {
-  .stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (min-width: 600px) {
+  .hero {
+    padding: 22px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-card);
+    background: var(--surface);
   }
-  .wide {
-    grid-column: 1 / -1;
+  .heroFigure {
+    font-size: 40px;
   }
-  .stat {
-    padding: 14px 16px;
+  .actions {
+    grid-template-columns: repeat(4, minmax(0, 112px));
+    justify-content: start;
+    gap: 12px;
   }
-  .flowValue {
-    font-size: 18px;
+  .addCard.addCard {
+    display: flex;
+  }
+}
+@media (min-width: 600px) and (max-width: 1023.98px) {
+  .flows {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    grid-auto-flow: column;
+  }
+  .flowRow {
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+  .flowRow:last-child {
+    border-right: 0;
+  }
+  .legend {
+    flex-direction: column;
+  }
+}
+@media (min-width: 1024px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 26px 28px;
+  }
+  .actions {
+    grid-template-columns: repeat(4, 92px);
+    gap: 8px;
+  }
+  .addCard.addCard {
+    display: none;
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+  .flowPanel {
+    position: sticky;
+    top: calc(var(--sticky-top, 0px) + 12px);
+  }
+}
+@media (min-width: 1280px) {
+  .heroFigure {
+    font-size: 44px;
+  }
+  .addCard.addCard {
+    display: flex;
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr) 360px;
   }
 }

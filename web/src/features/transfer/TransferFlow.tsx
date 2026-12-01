@@ -252,6 +252,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, draft, setDraf
           note: 'Deneme işlem geçmişinize kaydedildi; bakiyeniz değişmedi.',
           transactionNumber: result.transactionNumber,
           historyHref: `/islemler/${encodeURIComponent(result.transactionNumber)}`,
+          historyLabel: 'Dekontu gör',
           rows: receipt(false),
         }
       : null;
@@ -263,6 +264,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, draft, setDraf
           replayed: intent.replayed,
           transactionNumber: result.transactionNumber,
           historyHref: `/islemler/${encodeURIComponent(result.transactionNumber)}`,
+          historyLabel: 'Dekontu gör',
           rows: receipt(true),
         }
       : null;

@@ -1,0 +1,71 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
+import type { Account } from '../../api/queries';
+import { accountStatusLabels, currencyNames } from '../../lib/labels';
+import { IconPlus } from '../../ui/icons';
+import { Money } from '../../ui/Money';
+import { AccountNumber } from './AccountNumber';
+import styles from './AccountCard.module.css';
+
+type Props = {
+  account: Account;
+  // hero: the account page's header (name is the page's h1, full number); tile: a link in a list of cards.
+  variant?: 'tile' | 'hero';
+};
+
+/** An account as a card: name, number with copy, currency or status, and the balance. */
+export function AccountCard({ account: a, variant = 'tile' }: Props) {
+  const hero = variant === 'hero';
+  const name = hero ? (
+    <h1 className={styles.name}>{a.name}</h1>
+  ) : (
+    // Stretched over the card by CSS; the copy button stays above it.
+    <Link to={`/hesaplar/${a.id}`} className={`${styles.name} ${styles.link}`}>
+      {a.name}
+    </Link>
+  );
+  const tag = hero || a.status !== 'Active' ? accountStatusLabels[a.status] : a.currency;
+
+  return (
+    <div className={hero ? `${styles.card} ${styles.hero}` : styles.card}>
+      <div className={styles.top}>
+        <div className={styles.ident}>
+          {name}
+          <div className={styles.number}>
+            <AccountNumber accountNumber={a.accountNumber} accountName={a.name} full={hero} />
+          </div>
+        </div>
+        <span className={styles.tag} data-status={hero ? a.status : undefined}>
+          {tag}
+        </span>
+      </div>
+      <div>
+        <div className={styles.balanceLabel}>Kullanılabilir bakiye{hero ? ` · ${currencyNames[a.currency]}` : ''}</div>
+        <Money amount={a.balance} currency={a.currency} inline className={styles.balance} />
+      </div>
+    </div>
+  );
+}
+
+/** Dashed card that opens a new account. */
+export function AddAccountCard({ onClick, className }: { onClick: () => void; className?: string }) {
+  return (
+    <button type="button" className={[styles.card, styles.add, className].filter(Boolean).join(' ')} onClick={onClick}>
+      <IconPlus />
+      Yeni hesap aç
+    </button>
+  );
+}
+
+/** Cards side by side: a snapping row on a phone, a grid from 600px. Each child is wrapped in a list item. */
+export function AccountCards({ label, children }: { label: string; children: ReactNode[] }) {
+  return (
+    <ul className={styles.cards} aria-label={label}>
+      {children.map((child, i) => (
+        <li key={i} className={styles.cardItem}>
+          {child}
+        </li>
+      ))}
+    </ul>
+  );
+}

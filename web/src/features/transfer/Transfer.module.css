@@ -142,54 +142,10 @@
 }
 
 /* result */
-.result {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-.receipt {
-  align-self: stretch;
-}
-.receipt .summary {
-  margin: 0;
-}
-.resultHeading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 18px;
-  font-weight: 600;
-}
-.resultHeading:focus {
-  outline: none;
-}
-.resultIcon {
-  display: inline-flex;
-  color: var(--muted);
-}
-.result[data-outcome='failed'] .resultIcon {
-  color: var(--danger);
-}
-.reason {
-  margin: 0;
-  color: var(--danger);
-  font-size: 14px;
-  font-weight: 600;
-}
 .number {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.resultActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
+  gap: 4px;
 }
 .numbers {
   display: grid;

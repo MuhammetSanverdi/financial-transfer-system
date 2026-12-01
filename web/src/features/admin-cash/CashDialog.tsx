@@ -21,7 +21,7 @@ import { ConfirmTransferDialog } from '../transfer/ConfirmTransferDialog';
 import { DESCRIPTION_MAX, sourceOptions } from '../transfer/sourceAccounts';
 import { useMoneyIntent } from '../transfer/useMoneyIntent';
 import { emptyScope, ScopePicker, type Scope } from '../reports/ScopePicker';
-import { Segmented } from '../reports/Segmented';
+import { Segmented } from '../../ui/Segmented';
 import styles from './CashDialog.module.css';
 
 const MODES = [

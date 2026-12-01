@@ -5,7 +5,7 @@ import { apiFetch } from '../api/client';
 import { queryKeys, type Account } from '../api/queries';
 import { session } from '../api/session';
 import { SendMoneyProvider, useSendMoney } from '../features/transfer/SendMoney';
-import { Button } from '../ui/Button';
+import { IconLogout } from '../ui/icons';
 import { isLink, itemKey, menuFor, pageTitle, passwordItem, type Menu, type MenuItem } from './menu';
 import { TabBar } from './TabBar';
 import { useSession } from './useSession';
@@ -20,11 +20,12 @@ function NavItem({ item }: { item: MenuItem }) {
         <button
           type="button"
           className={styles.item}
+          title={item.label}
           aria-haspopup="dialog"
           onClick={(e) => openSendMoney({ opener: e.currentTarget })}
         >
           {item.icon}
-          {item.label}
+          <span className={styles.label}>{item.label}</span>
         </button>
       </li>
     );
@@ -34,12 +35,13 @@ function NavItem({ item }: { item: MenuItem }) {
       <NavLink
         to={item.to}
         end={item.to === '/'}
+        title={item.label}
         className={({ isActive }) => (isActive ? `${styles.item} ${styles.active}` : styles.item)}
       >
         {({ isActive }) => (
           <>
             {item.icon}
-            {item.label}
+            <span className={styles.label}>{item.label}</span>
             {isActive ? <span className={styles.dot} aria-hidden="true" /> : null}
           </>
         )}
@@ -122,17 +124,24 @@ export function Shell() {
 
   return (
     <SendMoneyProvider>
-      <div className={styles.shell}>
+      <div className={restricted ? `${styles.shell} ${styles.restricted}` : styles.shell}>
         {restricted ? null : (
-          <nav className={`${styles.side} ${styles.glass}`} aria-label="Ana gezinme">
-            <div className={styles.brand}>FinancialTransfer</div>
-            <span className={styles.section}>{menu.section}</span>
+          <nav className={`${styles.side} ${styles.glass} no-print`} aria-label="Ana gezinme">
+            <div className={styles.brand}>
+              <span className={styles.logo} aria-hidden="true">
+                FT
+              </span>
+              <span className={styles.brandText}>
+                FinancialTransfer
+                <span className={styles.section}>{menu.section}</span>
+              </span>
+            </div>
             <NavList menu={menu} />
           </nav>
         )}
 
         <div className={styles.column}>
-          <header className={`${styles.topbar} ${styles.glass}`}>
+          <header className={`${styles.topbar} ${styles.glass} no-print`}>
             <div className={styles.crumb}>
               {crumbs.map((c, i) => (
                 <Fragment key={i}>
@@ -145,17 +154,32 @@ export function Shell() {
                 </Fragment>
               ))}
             </div>
-            {/* On a phone Çıkış lives in the "Menü" sheet, unless there is no tab bar. */}
-            <div className={restricted ? styles.user : `${styles.user} ${styles.desktopOnly}`}>
+            <div className={styles.user}>
               <span className={styles.name}>{userName}</span>
-              <Button busy={leaving} onClick={() => void logout()}>
-                Çıkış
-              </Button>
+              <span className={styles.avatar} aria-hidden="true">
+                {initials(userName)}
+              </span>
+              {/* On a phone Çıkış lives in the "Menü" sheet, unless there is no tab bar. */}
+              <span className={restricted ? undefined : styles.desktopOnly}>
+                <button
+                  type="button"
+                  className={styles.logout}
+                  aria-label="Çıkış"
+                  title="Çıkış"
+                  disabled={leaving}
+                  aria-busy={leaving || undefined}
+                  onClick={() => void logout()}
+                >
+                  <IconLogout />
+                </button>
+              </span>
             </div>
           </header>
 
           <main ref={mainRef} tabIndex={-1} className={restricted ? styles.main : `${styles.main} ${styles.withTabs}`}>
-            <Outlet />
+            <div className={styles.content}>
+              <Outlet />
+            </div>
           </main>
         </div>
 
@@ -163,4 +187,11 @@ export function Shell() {
       </div>
     </SendMoneyProvider>
   );
+}
+
+// "Ayşe Yılmaz" → "AY"; an e-mail gives its first two letters.
+export function initials(name: string): string {
+  const words = name.split(/[\s@.]+/).filter(Boolean);
+  const letters = words.length > 1 && !name.includes('@') ? words[0][0] + words[1][0] : (words[0] ?? '').slice(0, 2);
+  return letters.toLocaleUpperCase('tr-TR');
 }

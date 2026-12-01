@@ -113,7 +113,7 @@ describe('SendMoney', () => {
     expect(await within(dialog).findByText('FT20261201AAAA0001')).toBeInTheDocument();
     expect(dialog).toHaveAccessibleName('Transfer gönderildi');
     expect(screen.getByRole('heading', { name: 'Transfer gönderildi' })).toHaveFocus();
-    expect(within(dialog).getByRole('link', { name: 'Geçmişte gör' })).toHaveAttribute('href', '/islemler/FT20261201AAAA0001');
+    expect(within(dialog).getByRole('link', { name: 'Dekontu gör' })).toHaveAttribute('href', '/islemler/FT20261201AAAA0001');
     await waitFor(() => expect(accountReads()).toBe(reads + 1));
 
     // The frame's icon has its own name, so the result's "Kapat" is the only one.
@@ -375,11 +375,11 @@ describe('SendMoney', () => {
     await fill(user, dialog, { amount: '5.000', description: 'Kira' });
     await user.click(confirmButton(dialog));
 
-    expect(await within(dialog).findByText(/Gerçekleşmedi · yetersiz bakiye/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/^ ?yetersiz bakiye\.$/)).toBeInTheDocument();
     expect(dialog).toHaveAccessibleName('Transfer gerçekleşmedi');
     expect(within(dialog).getByText('Alıcı', { selector: 'dt' }).parentElement).toHaveTextContent('M*** K*** · •••• 4247');
     expect(within(dialog).queryByText('Yeni bakiye')).not.toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'Geçmişte gör' })).toHaveAttribute('href', '/islemler/FT20261201AAAA0001');
+    expect(within(dialog).getByRole('link', { name: 'Dekontu gör' })).toHaveAttribute('href', '/islemler/FT20261201AAAA0001');
     expect(JSON.parse(posts()[0][1].body as string)).toEqual({
       sourceAccountId: 'a1',
       targetAccountNumber: TARGET,
@@ -435,7 +435,7 @@ describe('SendMoney', () => {
     const dialog = await openModal(user);
     await fill(user, dialog);
     await user.click(confirmButton(dialog));
-    await user.click(await within(dialog).findByRole('link', { name: 'Geçmişte gör' }));
+    await user.click(await within(dialog).findByRole('link', { name: 'Dekontu gör' }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/islemler/FT20261201AAAA0001'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -535,5 +535,42 @@ describe('SendMoney', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/hesaplar'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('SendMoney_Resend_AfterUnknownOutcome_KeepsPendingDraft', async () => {
+    const user = userEvent.setup();
+    const oldFailed = {
+      ...result({ transactionNumber: 'FT-OLD', status: 'Failed', failureReason: 'InsufficientFunds', amount: 99, completedAt: null }),
+      description: 'Eski',
+      sourceAccountNumber: tl.accountNumber,
+      targetAccountNumber: TARGET,
+      batchId: null,
+      ledgerEntries: [],
+    };
+    fetchMock.mockImplementation(
+      routeFetch({
+        ...pageRoutes,
+        'GET /api/transactions/FT-OLD': json({ data: oldFailed }),
+        'POST /api/transactions/transfers': () => {
+          throw new TypeError('Failed to fetch');
+        },
+      }),
+    );
+    const router = renderApp('/');
+
+    // A lost response leaves an unknown outcome behind.
+    const dialog = await openModal(user);
+    await fill(user, dialog, { pick: true, description: 'Kira' });
+    await user.click(confirmButton(dialog));
+    await within(dialog).findByRole('button', { name: 'Tekrar dene' });
+    await user.keyboard('{Escape}');
+
+    // "Yeniden gönder" on another, failed receipt must not replace that draft: it may still go out under its key.
+    await act(() => router.navigate('/islemler/FT-OLD'));
+    await user.click(await screen.findByRole('button', { name: 'Yeniden gönder' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Para gönder' });
+    expect(within(reopened).getByText(/sonucu bilinmiyor/)).toBeInTheDocument();
+    expect(within(reopened).getByLabelText('Tutar')).toHaveValue('250,50');
+    expect(within(reopened).getByLabelText('Açıklama (isteğe bağlı)')).toHaveValue('Kira');
   });
 });

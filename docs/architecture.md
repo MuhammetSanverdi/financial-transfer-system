@@ -536,6 +536,15 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   keeps the key, and reopening it with the same body, on any page, resends under that key. A 201, 422 or 409 gives a
   fresh form next time. The modal cannot be closed while a request is in flight. The cash dialog keeps the account it confirmed, so the confirm step stays even if the
   account leaves the active list during a retry.
+- **Layout.** Three shell modes: under 600 px a top bar and a bottom tab bar (the centre "Gönder" opens the modal),
+  600–1023 px an icon rail, from 1024 px the full side menu; content is at most 1200 px wide. Histories are day-grouped
+  lists (`DayGroupedList`, Istanbul days); cursor pages are appended to one flat list before grouping, so a day cut by a
+  page boundary stays one group. The account page shows a day's closing balance (`balanceAfter` of its latest completed
+  row) only when the list is newest first and no type/status/amount filter hides rows of that day. Filters: the type is
+  a segment, the rest open in a sheet (phone), in place (tablet/laptop) or in a side column (≥ 1280 px), with removable
+  chips. A transaction is shown as a receipt (`ReceiptCard`) both in the modal's result step and on
+  `/islemler/:number`; "Yazdır / PDF" is `window.print()` with a print stylesheet. "Yeniden gönder" on a failed receipt
+  prefills a *new* transfer (a 422 ended the old intent), and is ignored while an unknown outcome's draft is pending.
 - **Tests.** Vitest + Testing Library for units and components; Playwright runs against the compose stack (desktop
   Chromium and a 390 px WebKit phone) and checks balances through the API, e.g. that the retry after an aborted
   response debits once. The tests keep one signed-in page per role and navigate client-side: a saved storage state

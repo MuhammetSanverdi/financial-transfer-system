@@ -1,6 +1,7 @@
 .panel {
   min-width: 0;
-  overflow: hidden;
+  /* clip, not hidden: sticky day headers inside still stick to the page */
+  overflow: clip;
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--surface);

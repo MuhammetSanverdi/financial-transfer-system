@@ -49,10 +49,6 @@ const summary = {
   ],
 };
 
-function statFor(label: string): HTMLElement {
-  return screen.getByText(label).parentElement!;
-}
-
 describe('OverviewPage', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -71,10 +67,10 @@ describe('OverviewPage', () => {
     renderApp('/');
 
     expect(await screen.findByRole('status', { name: 'Yükleniyor' })).toBeInTheDocument();
-    expect(screen.queryByText('TL bakiye')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Bakiyeler' })).not.toBeInTheDocument();
   });
 
-  it('OverviewPage_SumsBalancesPerCurrency', async () => {
+  it('OverviewPage_BalancesPerCurrency_FlowsAndMergedRecent', async () => {
     fetchMock.mockImplementation(
       routeFetch({
         'GET /api/accounts/me': json({
@@ -86,41 +82,77 @@ describe('OverviewPage', () => {
         }),
         'GET /api/reports/summary': json({ data: summary }),
         'GET /api/accounts/try1/transactions': json({ data: history }),
+        'GET /api/accounts/try2/transactions': json({ data: { items: [], nextCursor: null, hasMore: false } }),
+        'GET /api/accounts/usd/transactions': json({
+          data: {
+            items: [{ ...history.items[0], transactionId: 'u1', transactionNumber: 'TX-USD', direction: 'Credit', amount: 120, currency: 'USD', createdAt: '2026-11-30T20:00:00Z' }],
+            nextCursor: null,
+            hasMore: false,
+          },
+        }),
       }),
     );
     renderApp('/');
 
-    expect(await screen.findByText('TL bakiye')).toBeInTheDocument();
-    expect(statFor('TL bakiye')).toHaveTextContent('0,30 ₺');
-    expect(statFor('TL bakiye')).toHaveTextContent('2 hesap');
-    expect(statFor('USD bakiye')).toHaveTextContent('50,00 USD');
-    // The subtitle names the same window as the flow tiles.
-    expect(screen.getByText('Son 30 gün · 3 hesap')).toBeInTheDocument();
-    // TRY is the big figure; USD is its own line, never added to it.
-    expect(await screen.findByText('+6.420,00')).toBeInTheDocument();
-    expect(statFor('Son 30 gün giren')).toHaveTextContent('+6.420,00 ₺+120,00 USD');
-    // Big figures stay ink even for incoming money (spec §4).
-    expect(screen.getByText('+6.420,00')).toHaveAttribute('data-tone', 'ink');
-    expect(statFor('Son 30 gün çıkan')).toHaveTextContent('−3.389,04 ₺');
-    expect(statFor('Son 30 gün çıkan')).not.toHaveTextContent('USD');
+    // TRY is the big figure (two accounts summed in cents); USD is its own pill, never added to it.
+    const balances = await screen.findByRole('region', { name: 'Bakiyeler' });
+    expect(balances).toHaveTextContent('Bakiyeler · 3 hesap');
+    expect(within(balances).getByText('0,30')).toHaveAttribute('data-tone', 'ink');
+    expect(within(screen.getByRole('list', { name: 'Diğer para birimleri' })).getByRole('listitem')).toHaveTextContent('50,00 USD');
+    // The main currency's last 30 days in the hero.
+    expect(await within(balances).findByText('+6.420,00 ₺')).toBeInTheDocument();
+    expect(balances).toHaveTextContent('Son 30 gün · +6.420,00 ₺ giren · −3.389,04 ₺ çıkan');
 
-    // Last transactions come from the first TRY account and link to their detail.
-    const title = await screen.findByRole('link', { name: 'Giden transfer' });
-    expect(title).toHaveAttribute('href', '/islemler/TX-0001');
-    expect(title.closest('tr')).toHaveTextContent('•••• 5555 · Kira');
-    const failed = screen.getByRole('link', { name: 'Para çekme' }).closest('tr')!;
+    // "Son 30 gün" panel: one row per currency, never summed; EUR is not held, so it is not listed.
+    const flows = screen.getByRole('heading', { name: 'Son 30 gün' }).closest('section')!;
+    const rows = within(flows).getAllByRole('listitem');
+    expect(rows.map((r) => r.firstElementChild?.firstElementChild?.textContent)).toEqual(['TL', 'USD']);
+    expect(rows[0]).toHaveTextContent('net +3.030,96 ₺');
+    expect(rows[0]).toHaveTextContent('+6.420,00 ₺ giren');
+    expect(rows[1]).toHaveTextContent('+120,00 USD giren');
+
+    // Recent rows come from every account, newest first, each naming its account.
+    const recent = screen.getByRole('heading', { name: 'Son hareketler' }).closest('section')!;
+    const links = await within(recent).findAllByRole('link', { name: /transfer|Para/ });
+    expect(links.map((l) => l.getAttribute('href'))).toEqual(['/islemler/TX-USD', '/islemler/TX-0001', '/islemler/TX-0002']);
+    expect(links[0].closest('li')).toHaveTextContent('Dolar');
+    expect(links[1].closest('li')).toHaveTextContent('•••• 5555 · Kira · Vadesiz TL');
+    const failed = links[2].closest('li')!;
     expect(failed).toHaveTextContent('✕ Gerçekleşmedi · yetersiz bakiye');
     expect(failed).toHaveTextContent('500,00 ₺');
     expect(failed).not.toHaveTextContent('−500,00');
-    expect(screen.getByRole('link', { name: 'Tüm geçmiş' })).toHaveAttribute('href', '/hesaplar/try1');
-    // Opens the transfer modal (SendMoney.test.tsx) instead of leaving the page.
-    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Para gönder' })).toHaveAttribute('aria-haspopup', 'dialog');
 
     const summaryUrl = fetchMock.mock.calls.map((c) => c[0] as string).find((p) => p.startsWith('/api/reports/summary'))!;
     const params = new URL(summaryUrl, 'http://x').searchParams;
     const days = (Date.parse(params.get('to')!) - Date.parse(params.get('from')!)) / 86_400_000;
     expect(days).toBe(29);
     expect(fetchMock.mock.calls.map((c) => c[0])).toContain('/api/accounts/try1/transactions?PageSize=5');
+  });
+
+  it('OverviewPage_QuickActions_OpenTheRightThings', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/accounts/me': json({ data: [account({ id: 'try1', balance: 10 })] }),
+        'GET /api/reports/summary': json({ data: summary }),
+        'GET /api/accounts/try1/transactions': json({ data: history }),
+        'GET /api/accounts/lookup': json({ status: 404 }, 404),
+      }),
+    );
+    renderApp('/');
+
+    const actions = await screen.findByRole('navigation', { name: 'Hızlı işlemler' });
+    expect(within(actions).getByRole('link', { name: 'Toplu transfer' })).toHaveAttribute('href', '/toplu-transfer');
+    expect(within(actions).getByRole('link', { name: 'Raporlar' })).toHaveAttribute('href', '/raporlar');
+
+    // "Para gönder" is the shell's send-money modal, not a page.
+    await user.click(within(actions).getByRole('button', { name: 'Para gönder' }));
+    expect(await screen.findByRole('dialog', { name: 'Para gönder' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Para gönder' })).not.toBeInTheDocument();
+
+    await user.click(within(actions).getByRole('button', { name: 'Hesap aç' }));
+    expect(screen.getByRole('dialog', { name: 'Hesap aç' })).toBeInTheDocument();
   });
 
   it('OverviewPage_Empty_ShowsOpenAccountAction', async () => {

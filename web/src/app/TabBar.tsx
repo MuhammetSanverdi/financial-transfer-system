@@ -8,7 +8,7 @@ import { activeItem, isLink, phoneNav, type Menu } from './menu';
 import styles from './TabBar.module.css';
 
 // Below this width the tab bar replaces the side menu (see Shell.module.css).
-const PHONE_MEDIA = '(max-width: 959.98px)';
+const PHONE_MEDIA = '(max-width: 599.98px)';
 
 type Props = { menu: Menu; userName: string; leaving: boolean; onLogout: () => void };
 
@@ -40,7 +40,7 @@ export function TabBar({ menu, userName, leaving, onLogout }: Props) {
 
   return (
     <>
-      <nav ref={barRef} className={styles.bar} aria-label="Sekmeler" data-tabbar="" data-sheet={open || undefined}>
+      <nav ref={barRef} className={`${styles.bar} no-print`} aria-label="Sekmeler" data-tabbar="" data-sheet={open || undefined}>
         {tabs.map((item) =>
           isLink(item) ? (
             <Link
@@ -58,7 +58,7 @@ export function TabBar({ menu, userName, leaving, onLogout }: Props) {
             <button
               key={item.action}
               type="button"
-              className={styles.tab}
+              className={`${styles.tab} ${styles.send}`}
               aria-label={item.label}
               aria-haspopup="dialog"
               onClick={(e) => {

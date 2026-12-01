@@ -9,7 +9,7 @@ export function transactionTitle(t: HistoryItem): string {
 }
 
 // Account history has a counterparty; the admin list has both sides instead ("•••• 1234 → •••• 5678", one side for cash).
-function parties(t: HistoryItem): string | null {
+export function parties(t: HistoryItem): string | null {
   if (t.counterpartyAccountNumber) return maskAccountNumber(t.counterpartyAccountNumber);
   if (!t.sourceAccountNumber && !t.targetAccountNumber) return null;
   const source = t.sourceAccountNumber ? maskAccountNumber(t.sourceAccountNumber) : null;

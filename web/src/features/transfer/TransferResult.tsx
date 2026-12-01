@@ -2,10 +2,10 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import type { Currency } from '../../lib/labels';
 import { Button, ButtonLink } from '../../ui/Button';
 import { CopyButton } from '../../ui/CopyButton';
-import { IconOk, IconWarn } from '../../ui/icons';
 import { Money } from '../../ui/Money';
-import { Panel } from '../../ui/Panel';
-import { SummaryList, type SummaryRow } from './ConfirmTransferDialog';
+import { ReceiptCard, type ReceiptRow } from '../../ui/ReceiptCard';
+import { StatusText } from '../../ui/StatusText';
+import type { SummaryRow } from './ConfirmTransferDialog';
 import styles from './Transfer.module.css';
 
 type Props = {
@@ -21,6 +21,7 @@ type Props = {
   // Quiet line under the outcome, e.g. that a failure left the balance unchanged.
   note?: string;
   historyHref?: string;
+  historyLabel?: string;
   // Called as the history link is followed, e.g. to close the modal first.
   onHistory?: () => void;
   onNew?: () => void;
@@ -28,13 +29,13 @@ type Props = {
   onClose?: () => void;
   // Receipt rows under the amount: parties, new balance, time.
   rows?: SummaryRow[];
-  // Inside the transfer modal: no panel and no own heading, the modal's title says it.
+  // Inside the transfer modal: no frame and no own heading, the modal's title says it.
   bare?: boolean;
   className?: string;
   children?: ReactNode;
 };
 
-/** Outcome of a money intent; takes focus so screen readers hear it after the dialog closes. */
+/** Outcome of a money intent as a receipt; takes focus so screen readers hear it after the dialog closes. */
 export function TransferResult({
   outcome,
   heading,
@@ -45,11 +46,12 @@ export function TransferResult({
   transactionNumber,
   note,
   historyHref,
+  historyLabel = 'Geçmişte gör',
   onHistory,
   onNew,
   newLabel,
   onClose,
-  rows,
+  rows = [],
   bare = false,
   className,
   children,
@@ -58,53 +60,68 @@ export function TransferResult({
   useEffect(() => headingRef.current?.focus(), []);
   const failed = outcome === 'failed';
 
-  const body = (
-    <div className={styles.result} data-outcome={outcome}>
-      {bare ? null : (
-        <h2 ref={headingRef} tabIndex={-1} className={styles.resultHeading}>
-          <span className={styles.resultIcon} aria-hidden="true">
-            {failed ? <IconWarn /> : <IconOk />}
-          </span>
-          {heading}
-        </h2>
-      )}
-      <Money amount={amount} currency={currency} inline muted={failed} className={styles.bigFigure} />
-      {reason ? (
-        <p className={styles.reason}>
-          <span aria-hidden="true">✕ </span>Gerçekleşmedi · {reason}
-        </p>
-      ) : null}
-      {rows && rows.length > 0 ? (
-        <div className={styles.receipt}>
-          <SummaryList rows={rows} />
-        </div>
-      ) : null}
-      {transactionNumber ? (
-        <p className={styles.number}>
-          <span className={styles.k}>İşlem numarası</span>
-          <span className="num">{transactionNumber}</span>
-          <CopyButton text={transactionNumber} label="İşlem numarasını kopyala" what="İşlem numarası" />
-        </p>
-      ) : null}
-      {note ? <p className={styles.note}>{note}</p> : null}
-      {replayed ? <p className={styles.note}>Bu işlem daha önce kaydedilmişti; ikinci kez yapılmadı.</p> : null}
-      {children}
-      <div className={styles.resultActions}>
-        {historyHref ? <ButtonLink to={historyHref} onClick={onHistory}>
-            Geçmişte gör
-          </ButtonLink> : null}
-        {onNew ? (
-          <Button variant={failed ? 'secondary' : 'primary'} onClick={onNew}>
-            {newLabel}
-          </Button>
-        ) : null}
-        {onClose ? (
-          <Button variant={failed || onNew ? 'secondary' : 'primary'} onClick={onClose}>
-            Kapat
-          </Button>
-        ) : null}
-      </div>
-    </div>
+  const receiptRows: ReceiptRow[] = [
+    ...rows,
+    ...(failed ? [{ label: 'Durum', value: <StatusText status="Failed" /> }] : []),
+    ...(transactionNumber
+      ? [
+          {
+            label: 'İşlem no',
+            value: (
+              <span className={styles.number}>
+                <span className="num">{transactionNumber}</span>
+                <CopyButton text={transactionNumber} label="İşlem numarasını kopyala" what="İşlem numarası" />
+              </span>
+            ),
+          },
+        ]
+      : []),
+  ];
+
+  const notes =
+    note || replayed || children ? (
+      <>
+        {note ? <p>{note}</p> : null}
+        {replayed ? <p>Bu işlem daha önce kaydedilmişti; ikinci kez yapılmadı.</p> : null}
+        {children}
+      </>
+    ) : undefined;
+
+  return (
+    <ReceiptCard
+      outcome={outcome}
+      flat={bare}
+      className={className}
+      heading={
+        bare ? undefined : (
+          <h2 ref={headingRef} tabIndex={-1}>
+            {heading}
+          </h2>
+        )
+      }
+      amount={<Money amount={amount} currency={currency} inline muted={failed} />}
+      rows={receiptRows}
+      reason={reason}
+      notes={notes}
+      actions={
+        <>
+          {historyHref ? (
+            <ButtonLink to={historyHref} onClick={onHistory} size="lg">
+              {historyLabel}
+            </ButtonLink>
+          ) : null}
+          {onNew ? (
+            <Button size="lg" variant={failed ? 'secondary' : 'primary'} onClick={onNew}>
+              {newLabel}
+            </Button>
+          ) : null}
+          {onClose ? (
+            <Button size="lg" variant={failed || onNew ? 'secondary' : 'primary'} onClick={onClose}>
+              Kapat
+            </Button>
+          ) : null}
+        </>
+      }
+    />
   );
-  return bare ? body : <Panel className={className}>{body}</Panel>;
 }
