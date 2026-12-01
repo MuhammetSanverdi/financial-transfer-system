@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useMyAccounts, useRecentTransactions, useSummaryReport, type Account } from '../../api/queries';
 import { formatMonthYear, lastDays } from '../../lib/dates';
 import { currencyNames, type Currency } from '../../lib/labels';
 import { formatSigned, fromCents, toCents } from '../../lib/money';
-import { Button, ButtonLink } from '../../ui/Button';
+import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
@@ -12,6 +12,7 @@ import { Spinner } from '../../ui/Spinner';
 import { AccountNumber } from '../accounts/AccountNumber';
 import { OpenAccountDialog } from '../accounts/OpenAccountDialog';
 import { RecentTable } from '../history/HistoryTable';
+import { TransferModal, useSendMoney } from '../transfer/TransferModal';
 import { LoadError, Loading, NoAccounts } from '../accounts/states';
 import page from '../../app/Page.module.css';
 import styles from './OverviewPage.module.css';
@@ -39,6 +40,8 @@ export function OverviewPage() {
   // Fixed for the page's lifetime so the summary query key stays stable.
   const [now] = useState(() => new Date());
   const [dialogOpen, setDialogOpen] = useState(false);
+  const send = useSendMoney();
+  const sendRef = useRef<HTMLButtonElement>(null);
   const accounts = useMyAccounts();
   const list = accounts.data ?? [];
   const hasAccounts = list.length > 0;
@@ -63,14 +66,15 @@ export function OverviewPage() {
         {hasAccounts ? (
           <div className={styles.actions}>
             <Button onClick={openDialog}>Hesap aç</Button>
-            <ButtonLink to="/transfer" variant="primary">
+            <Button ref={sendRef} variant="primary" aria-haspopup="dialog" onClick={send.show}>
               Para gönder
-            </ButtonLink>
+            </Button>
           </div>
         ) : null}
       </div>
       {body ? <Panel>{body}</Panel> : <Filled accounts={list} now={now} />}
       <OpenAccountDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+      <TransferModal send={send} returnFocus={sendRef} />
     </div>
   );
 }

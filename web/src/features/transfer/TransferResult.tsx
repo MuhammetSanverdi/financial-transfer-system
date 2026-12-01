@@ -22,6 +22,9 @@ type Props = {
   historyHref?: string;
   onNew?: () => void;
   newLabel?: string;
+  onClose?: () => void;
+  // Inside the transfer modal: no panel and no own heading, the modal's title says it.
+  bare?: boolean;
   children?: ReactNode;
 };
 
@@ -38,46 +41,54 @@ export function TransferResult({
   historyHref,
   onNew,
   newLabel,
+  onClose,
+  bare = false,
   children,
 }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
   const failed = outcome === 'failed';
 
-  return (
-    <Panel>
-      <div className={styles.result} data-outcome={outcome}>
+  const body = (
+    <div className={styles.result} data-outcome={outcome}>
+      {bare ? null : (
         <h2 ref={headingRef} tabIndex={-1} className={styles.resultHeading}>
           <span className={styles.resultIcon} aria-hidden="true">
             {failed ? <IconWarn /> : <IconOk />}
           </span>
           {heading}
         </h2>
-        <Money amount={amount} currency={currency} inline muted={failed} className={styles.bigFigure} />
-        {reason ? (
-          <p className={styles.reason}>
-            <span aria-hidden="true">✕ </span>Gerçekleşmedi · {reason}
-          </p>
+      )}
+      <Money amount={amount} currency={currency} inline muted={failed} className={styles.bigFigure} />
+      {reason ? (
+        <p className={styles.reason}>
+          <span aria-hidden="true">✕ </span>Gerçekleşmedi · {reason}
+        </p>
+      ) : null}
+      {transactionNumber ? (
+        <p className={styles.number}>
+          <span className={styles.k}>İşlem numarası</span>
+          <span className="num">{transactionNumber}</span>
+          <CopyButton text={transactionNumber} label="İşlem numarasını kopyala" what="İşlem numarası" />
+        </p>
+      ) : null}
+      {note ? <p className={styles.note}>{note}</p> : null}
+      {replayed ? <p className={styles.note}>Bu işlem daha önce kaydedilmişti; ikinci kez yapılmadı.</p> : null}
+      {children}
+      <div className={styles.resultActions}>
+        {historyHref ? <ButtonLink to={historyHref}>Geçmişte gör</ButtonLink> : null}
+        {onNew ? (
+          <Button variant={failed ? 'secondary' : 'primary'} onClick={onNew}>
+            {newLabel}
+          </Button>
         ) : null}
-        {transactionNumber ? (
-          <p className={styles.number}>
-            <span className={styles.k}>İşlem numarası</span>
-            <span className="num">{transactionNumber}</span>
-            <CopyButton text={transactionNumber} label="İşlem numarasını kopyala" what="İşlem numarası" />
-          </p>
+        {onClose ? (
+          <Button variant={failed || onNew ? 'secondary' : 'primary'} onClick={onClose}>
+            Kapat
+          </Button>
         ) : null}
-        {note ? <p className={styles.note}>{note}</p> : null}
-        {replayed ? <p className={styles.note}>Bu işlem daha önce kaydedilmişti; ikinci kez yapılmadı.</p> : null}
-        {children}
-        <div className={styles.resultActions}>
-          {historyHref ? <ButtonLink to={historyHref}>Geçmişte gör</ButtonLink> : null}
-          {onNew ? (
-            <Button variant={failed ? 'secondary' : 'primary'} onClick={onNew}>
-              {newLabel}
-            </Button>
-          ) : null}
-        </div>
       </div>
-    </Panel>
+    </div>
   );
+  return bare ? body : <Panel>{body}</Panel>;
 }

@@ -191,6 +191,25 @@ export async function fillTransfer(page: Page, from: Account, target: string, am
   return dialog;
 }
 
+/** Opens the "Para gönder" modal on the current page, fills it and continues to the confirm step. */
+export async function fillTransferModal(page: Page, from: Account | null, target: string, amount: number, description: string) {
+  await page.getByRole('main').getByRole('button', { name: 'Para gönder' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Para gönder' });
+  await expect(dialog).toBeVisible();
+  if (from) {
+    await dialog.getByRole('combobox', { name: 'Gönderen hesap' }).click();
+    await page.getByRole('option', { name: new RegExp(`•••• ${from.accountNumber.slice(-4)}`) }).click();
+  }
+  await dialog.getByLabel('Alıcı hesap numarası').fill(target);
+  await expect(dialog.getByText(/ · (aktif|pasif)$/)).toBeVisible();
+  await dialog.getByLabel('Tutar', { exact: true }).fill(typed(amount));
+  await dialog.getByLabel('Açıklama (isteğe bağlı)').fill(description);
+  await dialog.getByRole('button', { name: 'Devam et' }).click();
+  // Same modal, next step.
+  await expect(page.getByRole('dialog', { name: 'Transferi onaylayın' })).toBeVisible();
+  return page.getByRole('dialog', { name: 'Transferi onaylayın' });
+}
+
 export const mainTry = (accounts: Account[]) => {
   const account = accounts.find((a) => a.currency === 'TRY' && a.status === 'Active');
   if (!account) throw new Error('No active TRY account.');

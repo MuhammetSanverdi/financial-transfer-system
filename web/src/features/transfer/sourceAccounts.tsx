@@ -26,7 +26,7 @@ export function sourceOptions(accounts: Account[]): SelectOption[] {
   }));
 }
 
-// `?from=<id>` (the account page's "Para gönder") preselects; a single account is preselected anyway.
+// `?from=<id>` or the account page's "Para gönder" preselects; a single account is preselected anyway.
 export function initialSource(accounts: Account[], from: string | null): string {
   if (from && accounts.some((a) => a.id === from)) return from;
   return accounts.length === 1 ? accounts[0].id : '';

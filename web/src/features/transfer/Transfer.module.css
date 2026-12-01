@@ -222,3 +222,27 @@
     grid-column: 2;
   }
 }
+
+/* transfer modal steps */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.lead {
+  margin: -8px 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.stepActions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+.stepCancel {
+  flex: 1 1 0;
+}
+.stepConfirm {
+  flex: 1.4 1 0;
+}

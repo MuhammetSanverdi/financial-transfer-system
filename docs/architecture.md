@@ -529,7 +529,10 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   outcome (`Idempotency-Replayed: true`) instead of executing twice. Editing the form makes a new intent; a 201, 422 or
   409 ends it. The in-flight guard is a ref, so a double click or Enter + click in the same tick sends one request.
   Money forms are gated on the accounts *data*, not the query status, so a failed background refetch cannot unmount
-  an intent and lose its key. The cash dialog keeps the account it confirmed, so the confirm step stays even if the
+  an intent and lose its key. "Para gönder" on the overview and account pages opens the same transfer flow as
+  `/transfer` in a modal (form → confirm → result); its intent is owned by the page, not the modal, so closing the
+  modal after a lost response (a toast says the outcome is unknown) keeps the key, and reopening it with the same body
+  resends under that key. The modal cannot be closed while a request is in flight. The cash dialog keeps the account it confirmed, so the confirm step stays even if the
   account leaves the active list during a retry.
 - **Tests.** Vitest + Testing Library for units and components; Playwright runs against the compose stack (desktop
   Chromium and a 390 px WebKit phone) and checks balances through the API, e.g. that the retry after an aborted

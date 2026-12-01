@@ -31,6 +31,10 @@
   color: var(--ink);
   animation: slide 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
+.sheet:focus,
+.titleText:focus {
+  outline: none;
+}
 .grab {
   flex: 0 0 auto;
   align-self: center;
@@ -72,8 +76,12 @@
   color: var(--ink);
   cursor: pointer;
 }
-.close:hover {
+.close:hover:not(:disabled) {
   background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.close:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 @keyframes fade {

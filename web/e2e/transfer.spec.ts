@@ -1,4 +1,4 @@
-import { demo, expect, fillTransfer, formatAmount, mainTry, navigate, test, unique, type Session } from './support';
+import { demo, expect, fillTransfer, fillTransferModal, formatAmount, mainTry, navigate, test, unique, type Session } from './support';
 
 async function recipientNumber(admin: Session) {
   const customer = await admin.api.customerByEmail(demo(3));
@@ -92,4 +92,53 @@ test('transfer_insufficientFunds_showsReasonAndHistoryRow', async ({ customer, a
   await expect(row).toContainText('Gerçekleşmedi');
   await expect(row).toContainText('yetersiz bakiye');
   await expect(row).toContainText(formatAmount(amount));
+});
+
+test('transferModal_fromOverview_balanceDropsOnce', async ({ customer, admin }) => {
+  const { page, api } = customer;
+  const target = await recipientNumber(admin);
+  const before = mainTry(await api.myAccounts());
+  const amount = 3.21;
+  const description = unique('e2e modal');
+  await navigate(page, '/');
+  await expect(page.getByRole('heading', { name: 'Özet', level: 1 })).toBeVisible();
+
+  const confirm = await fillTransferModal(page, before, target, amount, description);
+  await confirm.getByRole('button', { name: 'Onayla ve gönder' }).click();
+
+  const done = page.getByRole('dialog', { name: 'Transfer gönderildi' });
+  await expect(done).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await done.getByRole('button', { name: 'Kapat' }).last().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('button', { name: 'Para gönder' })).toBeFocused();
+
+  expect((await api.account(before.id)).balance).toBeCloseTo(before.balance - amount, 2);
+  const rows = (await api.history(before.id)).items.filter((t) => t.description === description);
+  expect(rows).toHaveLength(1);
+});
+
+test('transferModal_fromAccountDetail_preselectsSource_balanceDropsOnce', async ({ customer, admin }) => {
+  const { page, api } = customer;
+  const target = await recipientNumber(admin);
+  const before = mainTry(await api.myAccounts());
+  const amount = 4.56;
+  const description = unique('e2e detail modal');
+  await navigate(page, `/hesaplar/${before.id}`);
+  await expect(page.getByRole('heading', { name: before.name, level: 1 })).toBeVisible();
+
+  const confirm = await fillTransferModal(page, null, target, amount, description);
+  await expect(confirm).toContainText(`•••• ${before.accountNumber.slice(-4)}`);
+  await confirm.getByRole('button', { name: 'Onayla ve gönder' }).click();
+
+  const done = page.getByRole('dialog', { name: 'Transfer gönderildi' });
+  await expect(done).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // The page behind refreshed its balance and history.
+  await expect(page.getByRole('row').filter({ hasText: description })).toHaveCount(1);
+
+  expect((await api.account(before.id)).balance).toBeCloseTo(before.balance - amount, 2);
+  const rows = (await api.history(before.id)).items.filter((t) => t.description === description);
+  expect(rows).toHaveLength(1);
 });

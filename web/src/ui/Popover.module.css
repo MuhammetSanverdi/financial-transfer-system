@@ -1,6 +1,6 @@
 .pop {
   position: fixed;
-  z-index: 100; /* above dialogs (90) */
+  z-index: 105; /* above dialogs (90), sheets (101) and the tab bar (102) */
   top: 0;
   left: 0;
   max-width: calc(100vw - 16px);

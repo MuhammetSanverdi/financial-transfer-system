@@ -13,21 +13,41 @@ type Props = {
   returnFocus?: RefObject<HTMLElement | null>;
   // Elements that stay usable above the scrim, e.g. the phone tab bar.
   keepLive?: RefObject<HTMLElement | null>[];
+  // While an action runs: the close button, Escape and the scrim do nothing.
+  busy?: boolean;
+  // Id for the title, so content can move focus to it.
+  titleId?: string;
+  // What takes focus on open; the close button when it returns nothing.
+  initialFocus?: () => HTMLElement | null | undefined;
   className?: string;
   children: ReactNode;
 };
 
 /** Phone bottom sheet: modal with scrim, focus trap, Escape and focus return. Mount it only while open. */
-export function Sheet({ title, subtitle, onClose, returnFocus, keepLive = [], className, children }: Props) {
+export function Sheet({
+  title,
+  subtitle,
+  onClose,
+  returnFocus,
+  keepLive = [],
+  busy = false,
+  titleId: titleIdProp,
+  initialFocus,
+  className,
+  children,
+}: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const titleId = useId();
-  const requestClose = useEffectEvent(() => onClose());
+  const autoId = useId();
+  const titleId = titleIdProp ?? autoId;
+  const requestClose = useEffectEvent(() => {
+    if (!busy) onClose();
+  });
   const setUp = useEffectEvent(() => {
     const opener = returnFocus?.current ?? (document.activeElement as HTMLElement | null);
     const restore = isolate([rootRef.current, ...keepLive.map((r) => r.current)], opener);
-    closeRef.current?.focus();
+    (initialFocus?.() ?? closeRef.current)?.focus();
     return restore;
   });
 
@@ -44,24 +64,33 @@ export function Sheet({ title, subtitle, onClose, returnFocus, keepLive = [], cl
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
+  // Disabled buttons drop focus; keep it inside the sheet.
+  useEffect(() => {
+    if (busy) sheetRef.current?.focus();
+  }, [busy]);
+
   return createPortal(
     <div ref={rootRef}>
-      <div className={styles.scrim} aria-hidden="true" onClick={onClose} />
+      <div className={styles.scrim} aria-hidden="true" onClick={() => !busy && onClose()} />
       <div
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        aria-busy={busy || undefined}
+        tabIndex={-1}
         className={[styles.sheet, className].filter(Boolean).join(' ')}
         onKeyDown={(e) => wrapTab(e, sheetRef.current)}
       >
         <span className={styles.grab} aria-hidden="true" />
         <div className={styles.head}>
           <h2 className={styles.title}>
-            <span id={titleId}>{title}</span>
+            <span id={titleId} tabIndex={-1} className={styles.titleText}>
+              {title}
+            </span>
             {subtitle ? <span className={styles.sub}>{subtitle}</span> : null}
           </h2>
-          <button ref={closeRef} type="button" className={styles.close} aria-label="Kapat" onClick={onClose}>
+          <button ref={closeRef} type="button" className={styles.close} aria-label="Kapat" disabled={busy} onClick={onClose}>
             <IconClose />
           </button>
         </div>

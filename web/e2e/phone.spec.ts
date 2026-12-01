@@ -49,9 +49,21 @@ test('phone390_navigatesViaMenu', async ({ page }) => {
   await expect(tabs).toHaveCount(0);
 });
 
-test('phone390_datePickerOpensAsSheet', async ({ page }) => {
+test('phone390_sheets_sendMoneyAndDatePicker', async ({ page }) => {
   await login(page, demo(3), DEMO_PASSWORD);
   await expect(page.getByRole('heading', { name: 'Özet', level: 1 })).toBeVisible();
+
+  // "Para gönder" opens the transfer form as a bottom sheet; Escape closes it.
+  const send = page.getByRole('main').getByRole('button', { name: 'Para gönder' });
+  await send.click();
+  const transfer = page.getByRole('dialog', { name: 'Para gönder' });
+  await expect(transfer).toHaveAttribute('aria-modal', 'true');
+  await expect(transfer.getByRole('combobox', { name: 'Gönderen hesap' })).toBeFocused();
+  await expect(transfer.getByLabel('Alıcı hesap numarası')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(transfer).toBeHidden();
+  await expect(send).toBeFocused();
+
   await navigate(page, '/raporlar?r=ozel&from=2026-10-01&to=2026-10-31');
 
   const from = page.getByRole('button', { name: /Başlangıç/ });
