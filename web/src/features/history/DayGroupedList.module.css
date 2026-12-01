@@ -143,3 +143,8 @@
     padding: 9px 16px;
   }
 }
+
+/* skeleton bones sit on the text's line boxes */
+.boneLine {
+  margin: 3px 0;
+}

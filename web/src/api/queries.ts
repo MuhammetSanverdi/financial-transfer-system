@@ -68,6 +68,8 @@ export function useSummaryReport(range: ReportRange, scope?: ReportScope) {
   return useQuery({
     queryKey: queryKeys.reports('summary', { ...range, ...scope }),
     queryFn: ({ signal }) => get<SummaryReport>(`/api/reports/summary?${reportQuery(range, scope)}`, signal),
+    // A new range or scope dims the old figures instead of collapsing them to a skeleton.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -77,6 +79,7 @@ export function useStatement(accountId: string, range: ReportRange) {
     queryFn: ({ signal }) =>
       get<Statement>(`/api/reports/accounts/${encodeURIComponent(accountId)}/statement?${reportQuery(range)}`, signal),
     enabled: accountId !== '',
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -85,6 +88,7 @@ export function usePeriodicReport(period: ReportPeriod, range: ReportRange, scop
     queryKey: queryKeys.reports('periodic', { period, ...range, ...scope }),
     queryFn: async ({ signal }) =>
       (await get<PeriodicItem[] | null>(`/api/reports/periodic?${reportQuery(range, scope, { period })}`, signal)) ?? [],
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -92,6 +96,7 @@ export function useTransactionStats(range: ReportRange, scope: ReportScope) {
   return useQuery({
     queryKey: queryKeys.reports('stats', { ...range, ...scope }),
     queryFn: ({ signal }) => get<TransactionStats>(`/api/reports/transaction-stats?${reportQuery(range, scope)}`, signal),
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -125,6 +130,8 @@ export function useAllTransactions(customerId: string, filter: Record<string, st
     initialPageParam: null as string | null,
     getNextPageParam: (last) => (last.hasMore ? last.nextCursor : null),
     enabled,
+    // A new filter or scope keeps the old rows (dimmed) until the new ones arrive.
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -156,6 +163,8 @@ export function useAccountHistory(accountId: string, filter: Record<string, stri
     initialPageParam: null as string | null,
     getNextPageParam: (last) => (last.hasMore ? last.nextCursor : null),
     enabled,
+    // Only the same account's previous rows stand in while a new filter loads, never another account's.
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[1] === accountId ? previous : undefined),
   });
 }
 

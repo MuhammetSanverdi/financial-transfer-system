@@ -199,3 +199,17 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* skeleton bones keep the text's line boxes */
+.boneName {
+  margin: 2px 0;
+}
+.boneNumber {
+  margin: 6px 0 4px;
+}
+.boneLabel {
+  margin: 2px 0;
+}
+.boneBalance {
+  margin: 4px 0 2px;
+}

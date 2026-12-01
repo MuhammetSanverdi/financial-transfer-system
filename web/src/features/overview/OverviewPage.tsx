@@ -19,11 +19,11 @@ import { EmptyState } from '../../ui/EmptyState';
 import { IconBatch, IconChart, IconPlus, IconRight, IconSend } from '../../ui/icons';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
-import { SkeletonLine } from '../../ui/Skeleton';
-import { AccountCard, AccountCards, AddAccountCard } from '../accounts/AccountCard';
+import { Bone, SkeletonRegion } from '../../ui/Skeleton';
+import { AccountCard, AccountCardSkeleton, AccountCards, AddAccountCard } from '../accounts/AccountCard';
 import { OpenAccountDialog } from '../accounts/OpenAccountDialog';
-import { LoadError, Loading, NoAccounts } from '../accounts/states';
-import { DayGroupedList } from '../history/DayGroupedList';
+import { LoadError, NoAccounts } from '../accounts/states';
+import { DayGroupedList, DayGroupedListSkeleton } from '../history/DayGroupedList';
 import { useSendMoney } from '../transfer/SendMoney';
 import page from '../../app/Page.module.css';
 import styles from './OverviewPage.module.css';
@@ -64,12 +64,7 @@ export function OverviewPage() {
   const openDialog = () => setDialogOpen(true);
 
   let body;
-  if (accounts.isPending)
-    body = (
-      <Panel padded={false}>
-        <Loading tiles={3} rows={3} />
-      </Panel>
-    );
+  if (accounts.isPending) body = <Filled accounts={undefined} now={now} onOpenAccount={openDialog} />;
   else if (accounts.isError)
     body = (
       <Panel>
@@ -94,37 +89,136 @@ export function OverviewPage() {
   );
 }
 
-function Filled({ accounts, now, onOpenAccount }: { accounts: Account[]; now: Date; onOpenAccount: () => void }) {
+// Laid out from the first frame: until the accounts arrive each section shows grey content, sized for
+// two accounts in two currencies. The quick actions are the same element throughout, so focus can return to them.
+function Filled({ accounts, now, onOpenAccount }: { accounts: Account[] | undefined; now: Date; onOpenAccount: () => void }) {
   const summary = useSummaryReport(lastDays(now, 30));
   return (
     <>
-      <section className={styles.hero} aria-label="Bakiyeler">
-        <BalanceHero accounts={accounts} summary={summary} />
+      <section className={styles.hero} aria-label={accounts ? 'Bakiyeler' : undefined}>
+        {accounts ? <BalanceHero accounts={accounts} summary={summary} /> : <BalanceHeroSkeleton />}
         <QuickActions onOpenAccount={onOpenAccount} />
       </section>
 
-      <section aria-labelledby="overview-accounts">
-        <div className={styles.sectionHead}>
-          <h2 id="overview-accounts" className={styles.sectionTitle}>
-            Hesaplarım
-          </h2>
-          <Link to="/hesaplar" className={styles.link}>
-            Tümü <IconRight size={16} />
-          </Link>
-        </div>
-        <AccountCards label="Hesap kartları">
-          {[
-            ...accounts.map((a) => <AccountCard key={a.id} account={a} />),
-            <AddAccountCard key="add" onClick={onOpenAccount} className={styles.addCard} />,
-          ]}
-        </AccountCards>
-      </section>
+      <AccountsSection>
+        {[
+          ...(accounts
+            ? accounts.map((a) => <AccountCard key={a.id} account={a} />)
+            : [<AccountCardSkeleton key="a" />, <AccountCardSkeleton key="b" />]),
+          <AddAccountCard key="add" onClick={onOpenAccount} className={styles.addCard} />,
+        ]}
+      </AccountsSection>
 
       <div className={styles.split}>
-        <RecentActivity accounts={accounts} />
-        <FlowSummary accounts={accounts} summary={summary} />
+        {accounts ? (
+          <RecentActivity accounts={accounts} />
+        ) : (
+          <RecentPanel>
+            <DayGroupedListSkeleton rows={RECENT_COUNT} days={2} announce={false} />
+          </RecentPanel>
+        )}
+        {accounts ? (
+          <FlowSummary accounts={accounts} summary={summary} />
+        ) : (
+          <FlowPanel>
+            <FlowRowsSkeleton count={2} announce={false} />
+          </FlowPanel>
+        )}
       </div>
     </>
+  );
+}
+
+function BalanceHeroSkeleton() {
+  return (
+    <SkeletonRegion className={styles.balances}>
+      <p className={styles.heroLabel}>
+        <Bone width={130} height={12} inline />
+      </p>
+      <div className={styles.heroFigure}>
+        <Bone width="min(260px, 80%)" height="0.8em" inline />
+      </div>
+      <ul className={styles.pills} aria-hidden="true">
+        <li className={styles.pill}>
+          <Bone width={92} height={13} inline />
+        </li>
+      </ul>
+      <p className={styles.flow}>
+        <Bone width="min(300px, 90%)" height={11} inline />
+      </p>
+    </SkeletonRegion>
+  );
+}
+
+function AccountsSection({ children }: { children: ReactNode[] }) {
+  return (
+    <section aria-labelledby="overview-accounts">
+      <div className={styles.sectionHead}>
+        <h2 id="overview-accounts" className={styles.sectionTitle}>
+          Hesaplarım
+        </h2>
+        <Link to="/hesaplar" className={styles.link}>
+          Tümü <IconRight size={16} />
+        </Link>
+      </div>
+      <AccountCards label="Hesap kartları">{children}</AccountCards>
+    </section>
+  );
+}
+
+function RecentPanel({ children }: { children: ReactNode }) {
+  return (
+    <Panel
+      title="Son hareketler"
+      action={
+        <Link to="/hesaplar" className={styles.link}>
+          Tümünü gör <IconRight size={16} />
+        </Link>
+      }
+      padded={false}
+    >
+      {children}
+    </Panel>
+  );
+}
+
+function FlowPanel({ children }: { children: ReactNode }) {
+  return (
+    <Panel
+      title="Son 30 gün"
+      action={
+        <Link to="/raporlar" className={styles.link}>
+          Raporlar
+        </Link>
+      }
+      padded={false}
+      className={styles.flowPanel}
+    >
+      {children}
+    </Panel>
+  );
+}
+
+// One grey row per currency, the shape of a loaded flow row.
+function FlowRowsSkeleton({ count, announce = true }: { count: number; announce?: boolean }) {
+  return (
+    <SkeletonRegion label={announce ? undefined : null}>
+      <ul className={styles.flows}>
+        {Array.from({ length: count }, (_, i) => (
+          <li key={i} className={styles.flowRow}>
+            <div className={styles.flowHead}>
+              <Bone width={32} height={12} inline />
+              <Bone width={110} height={12} inline />
+            </div>
+            <div className={styles.bar} />
+            <div className={styles.legend}>
+              <Bone width={110} height={11} inline />
+              <Bone width={96} height={11} inline />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </SkeletonRegion>
   );
 }
 
@@ -141,7 +235,7 @@ function BalanceHero({ accounts, summary }: { accounts: Account[]; summary: UseQ
   const others = balances.filter((b) => b.currency !== main);
 
   let flow: ReactNode;
-  if (summary.isPending) flow = <SkeletonLine width={220} />;
+  if (summary.isPending) flow = <Bone width="min(300px, 90%)" height={11} inline />;
   else if (summary.isError)
     flow = (
       <>
@@ -234,7 +328,7 @@ function RecentActivity({ accounts }: { accounts: Account[] }) {
   const accountOf = new Map(recent.map((r) => [r.item, r.account]));
 
   let body;
-  if (histories.some((h) => h.isPending)) body = <Loading rows={5} />;
+  if (histories.some((h) => h.isPending)) body = <DayGroupedListSkeleton rows={Math.min(RECENT_COUNT, accounts.length * PER_ACCOUNT)} days={2} />;
   else if (failed)
     body = (
       <LoadError
@@ -254,25 +348,18 @@ function RecentActivity({ accounts }: { accounts: Account[] }) {
       />
     );
 
-  return (
-    <Panel
-      title="Son hareketler"
-      action={
-        <Link to="/hesaplar" className={styles.link}>
-          Tümünü gör <IconRight size={16} />
-        </Link>
-      }
-      padded={false}
-    >
-      {body}
-    </Panel>
-  );
+  return <RecentPanel>{body}</RecentPanel>;
+}
+
+// Held currencies, plus any the report has (e.g. a closed account's).
+function currenciesOf(accounts: Account[], flows: { currency: Currency }[]): Currency[] {
+  return CURRENCY_ORDER.filter((c) => accounts.some((a) => a.currency === c) || flows.some((f) => f.currency === c));
 }
 
 /** Money in and out per currency over the last 30 days, from the summary report; currencies stay apart. */
 function FlowSummary({ accounts, summary }: { accounts: Account[]; summary: UseQueryResult<SummaryReport> }) {
   let body;
-  if (summary.isPending) body = <Loading rows={2} />;
+  if (summary.isPending) body = <FlowRowsSkeleton count={currenciesOf(accounts, []).length} />;
   else if (summary.isError)
     body = (
       <div className={styles.flowError}>
@@ -282,7 +369,7 @@ function FlowSummary({ accounts, summary }: { accounts: Account[]; summary: UseQ
     );
   else {
     const flows = summary.data.currencies;
-    const currencies = CURRENCY_ORDER.filter((c) => accounts.some((a) => a.currency === c) || flows.some((f) => f.currency === c));
+    const currencies = currenciesOf(accounts, flows);
     body = (
       <ul className={styles.flows}>
         {currencies.map((c) => {
@@ -323,18 +410,5 @@ function FlowSummary({ accounts, summary }: { accounts: Account[]; summary: UseQ
     );
   }
 
-  return (
-    <Panel
-      title="Son 30 gün"
-      action={
-        <Link to="/raporlar" className={styles.link}>
-          Raporlar
-        </Link>
-      }
-      padded={false}
-      className={styles.flowPanel}
-    >
-      {body}
-    </Panel>
-  );
+  return <FlowPanel>{body}</FlowPanel>;
 }

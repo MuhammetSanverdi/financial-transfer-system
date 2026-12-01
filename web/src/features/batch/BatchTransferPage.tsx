@@ -47,10 +47,13 @@ export function BatchTransferPage() {
         <p className={page.sub}>Tek hesaptan en fazla {MAX_ITEMS} alıcıya; hepsi gider ya da hiçbiri gitmez.</p>
       </div>
       {/* Gated on data, not status: a failed background refetch must not unmount the intent. */}
-      {accounts.data !== undefined && active.length > 0 ? (
+      {accounts.isPending ? (
+        // The same form, disabled, holds the page's layout until the accounts arrive.
+        <BatchForm key="loading" accounts={[]} loading />
+      ) : accounts.data !== undefined && active.length > 0 ? (
         <>
           {accounts.isError ? <RefreshWarning /> : null}
-          <BatchForm accounts={active} />
+          <BatchForm key="ready" accounts={active} />
         </>
       ) : (
         <Panel className={styles.formPanel}>
@@ -81,7 +84,7 @@ function totalCents(rows: Row[]): number {
   }, 0);
 }
 
-function BatchForm({ accounts }: { accounts: Account[] }) {
+function BatchForm({ accounts, loading = false }: { accounts: Account[]; loading?: boolean }) {
   // Preselected like Transfer: the first active account; the user can change it.
   const [sourceId, setSourceId] = useState(() => initialSource(accounts, accounts[0]?.id ?? null));
   const nextId = useRef(2);
@@ -230,91 +233,93 @@ function BatchForm({ accounts }: { accounts: Account[] }) {
         />
       ) : null}
       <Panel className={`${styles.formPanel} ${styles.wide}`}>
-        <form className={styles.form} onSubmit={submit} noValidate>
-          <Select
-            label="Gönderen hesap"
-            value={sourceId}
-            onChange={(v) => {
-              setSourceId(v);
-              setSourceError(null);
-              edited();
-            }}
-            options={sourceOptions(accounts)}
-            placeholder="Hesap seçin"
-            error={sourceError}
-          />
-          <ol className={styles.rows}>
-            {rows.map((r, i) => (
-              <li key={r.id} className={styles.row}>
-                <span className={`${styles.index} num`} aria-hidden="true">
-                  {i + 1}
-                </span>
-                <Field
-                  label={`${i + 1}. alıcı hesap numarası`}
-                  value={groupAccountNumber(r.target)}
-                  onChange={(v) => updateRow(r.id, { target: v.replace(/\D/g, '').slice(0, 16) }, 'target')}
-                  error={rowError(r, 'target')}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={19}
-                  placeholder="#### #### #### ####"
-                />
-                <Field
-                  label={`${i + 1}. tutar`}
-                  value={r.amount}
-                  onChange={(v) => updateRow(r.id, { amount: v }, 'amount')}
-                  error={rowError(r, 'amount')}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  suffix={currencyLabels[currency]}
-                />
-                <Button
-                  className={styles.remove}
-                  aria-label={`${i + 1}. alıcıyı kaldır`}
-                  title="Kaldır"
-                  disabled={rows.length === 1}
-                  onClick={() => removeRow(r.id)}
-                >
-                  ✕
-                </Button>
-              </li>
-            ))}
-          </ol>
-          <div className={styles.rowsActions}>
-            <Button onClick={addRow} disabled={rows.length >= MAX_ITEMS}>
-              Alıcı ekle
-            </Button>
-            <span className={`${styles.k} num`}>
-              {rows.length}/{MAX_ITEMS} alıcı
-            </span>
-          </div>
-          <Field
-            label="Açıklama (isteğe bağlı)"
-            value={description}
-            onChange={(v) => {
-              setDescription(v);
-              setDescriptionError(null);
-              edited();
-            }}
-            error={descriptionError}
-            maxLength={DESCRIPTION_MAX}
-            hint={`${description.length}/${DESCRIPTION_MAX}`}
-            autoComplete="off"
-          />
-          <div className={styles.total}>
-            <span className={styles.k}>Toplam</span>
-            <Money amount={fromCents(total)} currency={currency} inline className={styles.totalFigure} />
-          </div>
-          {formError ? (
-            <p role="alert" className={styles.formError}>
-              {formError}
-            </p>
-          ) : null}
-          <div className={styles.formActions}>
-            <Button type="submit" variant="primary" size="lg">
-              Devam et
-            </Button>
-          </div>
+        <form className={styles.form} onSubmit={submit} noValidate aria-busy={loading || undefined}>
+          <fieldset className={styles.fieldset} disabled={loading}>
+            <Select
+              label="Gönderen hesap"
+              value={sourceId}
+              onChange={(v) => {
+                setSourceId(v);
+                setSourceError(null);
+                edited();
+              }}
+              options={sourceOptions(accounts)}
+              placeholder={loading ? 'Hesaplar yükleniyor…' : 'Hesap seçin'}
+              error={sourceError}
+            />
+            <ol className={styles.rows}>
+              {rows.map((r, i) => (
+                <li key={r.id} className={styles.row}>
+                  <span className={`${styles.index} num`} aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <Field
+                    label={`${i + 1}. alıcı hesap numarası`}
+                    value={groupAccountNumber(r.target)}
+                    onChange={(v) => updateRow(r.id, { target: v.replace(/\D/g, '').slice(0, 16) }, 'target')}
+                    error={rowError(r, 'target')}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={19}
+                    placeholder="#### #### #### ####"
+                  />
+                  <Field
+                    label={`${i + 1}. tutar`}
+                    value={r.amount}
+                    onChange={(v) => updateRow(r.id, { amount: v }, 'amount')}
+                    error={rowError(r, 'amount')}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    suffix={currencyLabels[currency]}
+                  />
+                  <Button
+                    className={styles.remove}
+                    aria-label={`${i + 1}. alıcıyı kaldır`}
+                    title="Kaldır"
+                    disabled={rows.length === 1}
+                    onClick={() => removeRow(r.id)}
+                  >
+                    ✕
+                  </Button>
+                </li>
+              ))}
+            </ol>
+            <div className={styles.rowsActions}>
+              <Button onClick={addRow} disabled={rows.length >= MAX_ITEMS}>
+                Alıcı ekle
+              </Button>
+              <span className={`${styles.k} num`}>
+                {rows.length}/{MAX_ITEMS} alıcı
+              </span>
+            </div>
+            <Field
+              label="Açıklama (isteğe bağlı)"
+              value={description}
+              onChange={(v) => {
+                setDescription(v);
+                setDescriptionError(null);
+                edited();
+              }}
+              error={descriptionError}
+              maxLength={DESCRIPTION_MAX}
+              hint={`${description.length}/${DESCRIPTION_MAX}`}
+              autoComplete="off"
+            />
+            <div className={styles.total}>
+              <span className={styles.k}>Toplam</span>
+              <Money amount={fromCents(total)} currency={currency} inline className={styles.totalFigure} />
+            </div>
+            {formError ? (
+              <p role="alert" className={styles.formError}>
+                {formError}
+              </p>
+            ) : null}
+            <div className={styles.formActions}>
+              <Button type="submit" variant="primary" size="lg">
+                Devam et
+              </Button>
+            </div>
+          </fieldset>
         </form>
       </Panel>
       {request && source ? (

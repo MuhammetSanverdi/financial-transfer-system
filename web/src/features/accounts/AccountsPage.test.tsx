@@ -10,8 +10,9 @@ describe('AccountsPage', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
     renderApp('/hesaplar');
 
+    // The table's own head over grey rows, not a spinner.
     const status = await screen.findByRole('status', { name: 'Yükleniyor' });
-    expect(status.className).toMatch(/skeleton/);
+    expect(within(status).getByRole('columnheader', { name: 'Bakiye' })).toBeInTheDocument();
   });
 
   beforeEach(() => signIn('Customer'));

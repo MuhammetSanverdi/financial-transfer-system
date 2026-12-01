@@ -38,6 +38,8 @@ type Props = {
   setDraft: (update: (draft: TransferDraft) => TransferDraft) => void;
   // A background refetch failed; the flow (and its intent) stays.
   refreshFailed?: boolean;
+  // Accounts still loading: the form is shown disabled, so the modal keeps its size when they arrive.
+  loading?: boolean;
   onClose: () => void;
   // The control that opened the modal; focus returns there.
   returnFocus: RefObject<HTMLElement | null>;
@@ -60,7 +62,7 @@ function exceedsBalance(account: Account | undefined, amount: number | null): bo
 }
 
 /** The "Para gönder" modal's steps: form → confirm → outcome. */
-export function TransferFlow({ accounts, initialSourceId, intent, draft, setDraft, refreshFailed = false, onClose, returnFocus }: Props) {
+export function TransferFlow({ accounts, initialSourceId, intent, draft, setDraft, refreshFailed = false, loading = false, onClose, returnFocus }: Props) {
   const { target, amountText, description } = draft;
   const sourceId = draft.sourceId ?? initialSource(accounts, initialSourceId);
   const set = (field: keyof TransferDraft, value: string) => setDraft((d) => ({ ...d, [field]: value }));
@@ -83,6 +85,15 @@ export function TransferFlow({ accounts, initialSourceId, intent, draft, setDraf
   if (intent.state === 'succeeded' && result) step = 'succeeded';
   else if (intent.state === 'failed' && result) step = 'failed';
   else if (confirm && request && sent) step = 'confirm';
+
+  // Opened while the accounts loaded, focus started on the close button; move it into the form once it is usable.
+  const wasLoading = useRef(loading);
+  useEffect(() => {
+    if (!wasLoading.current || loading) return;
+    wasLoading.current = false;
+    const body = bodyRef.current;
+    if (body && !body.contains(document.activeElement)) body.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+  }, [loading]);
 
   // A new step is announced by moving focus: its heading, or "Vazgeç" on the money confirmation.
   const shownStep = useRef(step);
@@ -164,72 +175,74 @@ export function TransferFlow({ accounts, initialSourceId, intent, draft, setDraf
   const confirmWarning = overdraftSent ? OVERDRAFT_WARNING : undefined;
 
   const form = (
-    <form className={styles.form} onSubmit={submit} noValidate>
-      <Select
-        label="Gönderen hesap"
-        value={sourceId}
-        onChange={(v) => {
-          set('sourceId', v);
-          edited('source');
-        }}
-        options={sourceOptions(accounts)}
-        placeholder="Hesap seçin"
-        error={errors.source}
-      />
-      <div className={styles.targetField}>
-        <Field
-          label="Alıcı hesap numarası"
-          value={groupAccountNumber(target)}
-          onChange={changeTarget}
-          onBlur={blurTarget}
-          error={errors.target}
-          inputMode="numeric"
-          autoComplete="off"
-          maxLength={19}
-          placeholder="#### #### #### ####"
-        />
-        <TargetPreview lookup={lookup} lookupNumber={lookupNumber} target={target} source={source} />
-      </div>
-      <div className={styles.targetField}>
-        <Field
-          label="Tutar"
-          size="lg"
-          value={amountText}
+    <form className={styles.form} onSubmit={submit} noValidate aria-busy={loading || undefined}>
+      <fieldset className={styles.fieldset} disabled={loading}>
+        <Select
+          label="Gönderen hesap"
+          value={sourceId}
           onChange={(v) => {
-            set('amountText', v);
-            edited('amount');
+            set('sourceId', v);
+            edited('source');
           }}
-          error={errors.amount}
-          inputMode="decimal"
-          autoComplete="off"
-          suffix={source ? currencyLabels[source.currency] : undefined}
+          options={sourceOptions(accounts)}
+          placeholder={loading ? 'Hesaplar yükleniyor…' : 'Hesap seçin'}
+          error={errors.source}
         />
-        <div aria-live="polite" className={styles.preview}>
-          {overdraftTyped && !errors.amount ? <p className={styles.warn}>{OVERDRAFT_WARNING}</p> : null}
+        <div className={styles.targetField}>
+          <Field
+            label="Alıcı hesap numarası"
+            value={groupAccountNumber(target)}
+            onChange={changeTarget}
+            onBlur={blurTarget}
+            error={errors.target}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={19}
+            placeholder="#### #### #### ####"
+          />
+          <TargetPreview lookup={lookup} lookupNumber={lookupNumber} target={target} source={source} />
         </div>
-      </div>
-      <Field
-        label="Açıklama (isteğe bağlı)"
-        value={description}
-        onChange={(v) => {
-          set('description', v);
-          edited('description');
-        }}
-        error={errors.description}
-        maxLength={DESCRIPTION_MAX}
-        hint={`${description.length}/${DESCRIPTION_MAX}`}
-        autoComplete="off"
-      />
-      {errors.form ? (
-        <p role="alert" className={styles.formError}>
-          {errors.form}
-        </p>
-      ) : null}
-      <div className={styles.formActions}>
-        <Button type="submit" variant="primary" size="lg">
-          Devam et
-        </Button>
-      </div>
+        <div className={styles.targetField}>
+          <Field
+            label="Tutar"
+            size="lg"
+            value={amountText}
+            onChange={(v) => {
+              set('amountText', v);
+              edited('amount');
+            }}
+            error={errors.amount}
+            inputMode="decimal"
+            autoComplete="off"
+            suffix={source ? currencyLabels[source.currency] : undefined}
+          />
+          <div aria-live="polite" className={styles.preview}>
+            {overdraftTyped && !errors.amount ? <p className={styles.warn}>{OVERDRAFT_WARNING}</p> : null}
+          </div>
+        </div>
+        <Field
+          label="Açıklama (isteğe bağlı)"
+          value={description}
+          onChange={(v) => {
+            set('description', v);
+            edited('description');
+          }}
+          error={errors.description}
+          maxLength={DESCRIPTION_MAX}
+          hint={`${description.length}/${DESCRIPTION_MAX}`}
+          autoComplete="off"
+        />
+        {errors.form ? (
+          <p role="alert" className={styles.formError}>
+            {errors.form}
+          </p>
+        ) : null}
+        <div className={styles.formActions}>
+          <Button type="submit" variant="primary" size="lg">
+            Devam et
+          </Button>
+        </div>
+      </fieldset>
     </form>
   );
 

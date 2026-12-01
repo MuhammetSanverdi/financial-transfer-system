@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import type { HistoryItem } from '../../api/queries';
 import { dayLabel, formatDateTime, formatTime } from '../../lib/dates';
+import { Bone, SkeletonRegion } from '../../ui/Skeleton';
 import { StatusText } from '../../ui/StatusText';
 import { TxIcon } from '../history/DayGroupedList';
 import { groupByDay } from '../history/dayGroups';
@@ -16,6 +17,79 @@ type Props = {
   dir: 'Asc' | 'Desc';
 };
 
+type SortOf = (column: Props['sortedBy']) => 'ascending' | 'descending' | undefined;
+
+function Head({ grouped, ariaSort }: { grouped: boolean; ariaSort: SortOf }) {
+  return (
+    <thead>
+      <tr>
+        <th scope="col" aria-sort={ariaSort('CreatedAt')}>
+          {grouped ? 'Saat' : 'Tarih (TSİ)'}
+        </th>
+        <th scope="col">İşlem</th>
+        <th scope="col" className={styles.desc}>
+          Açıklama
+        </th>
+        <th scope="col">Durum</th>
+        <th scope="col" className={styles.right} aria-sort={ariaSort('Amount')}>
+          Tutar
+        </th>
+        <th scope="col" className={styles.id}>
+          İşlem no
+        </th>
+      </tr>
+    </thead>
+  );
+}
+
+/** The table's head and a day of grey rows, the shape of the loaded table. */
+export function AdminTableSkeleton({ grouped, rows = 8 }: { grouped: boolean; rows?: number }) {
+  return (
+    <SkeletonRegion>
+      <table className={styles.table}>
+        <Head grouped={grouped} ariaSort={() => undefined} />
+        <tbody>
+          {grouped ? (
+            <tr className={styles.group}>
+              <th scope="colgroup" colSpan={6}>
+                <Bone width={120} height={12} inline />
+              </th>
+            </tr>
+          ) : null}
+          {Array.from({ length: rows }, (_, i) => (
+            <tr key={i} className={styles.row}>
+              <td className={styles.time}>
+                <Bone width={40} height={12} inline />
+              </td>
+              <td>
+                <div className={styles.what}>
+                  <Bone width={32} height={32} radius="50%" />
+                  <div className={`${styles.whatText} ${styles.boneLines}`}>
+                    <Bone width={110} height={13} />
+                    <Bone width={150} height={11} />
+                  </div>
+                </div>
+              </td>
+              <td className={styles.desc}>
+                <Bone width={100} height={12} inline />
+              </td>
+              <td>
+                <Bone width={70} height={12} inline />
+              </td>
+              <td className={styles.right}>
+                <Bone width={84} height={13} inline />
+              </td>
+              <td className={styles.id}>
+                <Bone width={110} height={12} inline />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </SkeletonRegion>
+  );
+}
+
 /** Dense list of every transaction; columns drop out as the screen narrows (see the CSS). */
 export function AdminTable({ items, grouped, sortedBy, dir }: Props) {
   const [now] = useState(() => new Date());
@@ -24,24 +98,7 @@ export function AdminTable({ items, grouped, sortedBy, dir }: Props) {
 
   return (
     <table className={styles.table}>
-      <thead>
-        <tr>
-          <th scope="col" aria-sort={ariaSort('CreatedAt')}>
-            {grouped ? 'Saat' : 'Tarih (TSİ)'}
-          </th>
-          <th scope="col">İşlem</th>
-          <th scope="col" className={styles.desc}>
-            Açıklama
-          </th>
-          <th scope="col">Durum</th>
-          <th scope="col" className={styles.right} aria-sort={ariaSort('Amount')}>
-            Tutar
-          </th>
-          <th scope="col" className={styles.id}>
-            İşlem no
-          </th>
-        </tr>
-      </thead>
+      <Head grouped={grouped} ariaSort={ariaSort} />
       <tbody>
         {groups.map((g) => {
           const label = g.day ? dayLabel(g.day, now) : null;

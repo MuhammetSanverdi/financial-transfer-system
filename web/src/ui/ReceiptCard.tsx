@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { IconCheck, IconClock, IconClose } from './icons';
+import { Bone } from './Skeleton';
 import styles from './ReceiptCard.module.css';
 
 export type ReceiptRow = { label: string; value: ReactNode };
@@ -53,6 +54,38 @@ export function ReceiptCard({ outcome, heading, amount, when, rows, reason, note
       ) : null}
       {notes ? <div className={styles.notes}>{notes}</div> : null}
       {actions ? <div className={`${styles.actions} no-print`}>{actions}</div> : null}
+    </article>
+  );
+}
+
+/** The receipt's frame with grey lines where its figures go; `heading` keeps the page's h1 in place. */
+export function ReceiptSkeleton({ heading, rows = 6, actions = 2 }: { heading?: ReactNode; rows?: number; actions?: number }) {
+  return (
+    <article className={styles.receipt} role="status" aria-label="Yükleniyor" aria-busy="true">
+      <div className={styles.top}>
+        <span className={styles.status} aria-hidden="true" />
+        {heading}
+        <div className={styles.amount}>
+          <Bone width={200} height="0.8em" inline />
+        </div>
+        <p className={styles.when}>
+          <Bone width={190} height={12} inline />
+        </p>
+      </div>
+      <div className={styles.perf} aria-hidden="true" />
+      <div className={styles.rows}>
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className={styles.row}>
+            <Bone width={90} height={12} inline />
+            <Bone width={120} height={12} inline />
+          </div>
+        ))}
+      </div>
+      <div className={styles.actions}>
+        {Array.from({ length: actions }, (_, i) => (
+          <Bone key={i} width="100%" height={44} radius="var(--radius-control)" />
+        ))}
+      </div>
     </article>
   );
 }

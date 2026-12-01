@@ -7,13 +7,14 @@ import { EmptyState } from '../../ui/EmptyState';
 import { IconCash } from '../../ui/icons';
 import { usePhone } from '../../ui/usePhone';
 import { CashDialog } from '../admin-cash/CashDialog';
-import { LoadError, Loading } from '../accounts/states';
-import { DayGroupedList } from '../history/DayGroupedList';
+import { Refreshing } from '../../ui/Skeleton';
+import { LoadError } from '../accounts/states';
+import { DayGroupedList, DayGroupedListSkeleton } from '../history/DayGroupedList';
 import { HistoryControls } from '../history/HistoryControls';
 import { LoadMore } from '../history/LoadMore';
 import { emptyFilter, narrows, readFilter, toApiFilter, writeFilter, type HistoryFilter } from '../history/historyFilter';
 import { emptyScope, ScopePicker, type Scope } from '../reports/ScopePicker';
-import { AdminTable } from './AdminTable';
+import { AdminTable, AdminTableSkeleton } from './AdminTable';
 import { KpiStrip } from './KpiStrip';
 import page from '../../app/Page.module.css';
 import styles from './AdminTransactions.module.css';
@@ -56,7 +57,8 @@ export function TransactionsPage() {
   let body;
   if (!api.ok)
     body = <EmptyState title="Filtreleri düzeltin." description="İşaretli alanlar geçersiz; liste bu yüzden yüklenmedi." />;
-  else if (history.isPending) body = <Loading />;
+  else if (history.isPending)
+    body = phone ? <DayGroupedListSkeleton grouped={grouped} /> : <AdminTableSkeleton grouped={grouped} />;
   else if (history.isError)
     body = <LoadError title="İşlemler yüklenemedi." error={history.error} onRetry={() => history.refetch()} />;
   else if (items.length === 0)
@@ -68,7 +70,7 @@ export function TransactionsPage() {
       );
   else
     body = (
-      <>
+      <Refreshing active={history.isPlaceholderData} resultKey={JSON.stringify([customerId, api.ok ? api.query : {}])}>
         {phone ? (
           <DayGroupedList items={items} variant="admin" grouped={grouped} />
         ) : (
@@ -79,11 +81,11 @@ export function TransactionsPage() {
         <LoadMore
           count={items.length}
           hasMore={history.hasNextPage}
-          loading={history.isFetchingNextPage}
+          loading={history.isFetchingNextPage || history.isPlaceholderData}
           failed={history.isFetchNextPageError}
           onMore={() => void history.fetchNextPage()}
         />
-      </>
+      </Refreshing>
     );
 
   return (

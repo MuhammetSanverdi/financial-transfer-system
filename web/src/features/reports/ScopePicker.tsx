@@ -40,6 +40,13 @@ export function ScopePicker(props: Props) {
 function CustomerPicker({ scope, onChange, requireAccount }: Props) {
   const accounts = useMyAccounts();
   const list = accounts.data ?? [];
+  // Held while loading: most customers have more than one account, so the select usually stays.
+  if (accounts.isPending)
+    return (
+      <div className={styles.scope}>
+        <Select label="Hesap" value="" options={[]} placeholder="Hesaplar yükleniyor…" disabled onChange={() => {}} />
+      </div>
+    );
   if (list.length < 2 && !requireAccount) return null;
   const options = accountOptions(list, requireAccount ? null : 'Tüm hesaplarım');
   const value = scope.accountId || (requireAccount ? (list[0]?.id ?? '') : ALL);

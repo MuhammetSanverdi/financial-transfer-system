@@ -6,9 +6,10 @@ import { useSession } from '../../app/useSession';
 import { DatePicker } from '../../ui/DatePicker';
 import { EmptyState } from '../../ui/EmptyState';
 import { Panel } from '../../ui/Panel';
-import { LoadError, Loading } from '../accounts/states';
+import { LoadError } from '../accounts/states';
 import page from '../../app/Page.module.css';
-import { PeriodicTab } from './PeriodicTab';
+import { PeriodicTab, PERIODS as PERIOD_OPTIONS } from './PeriodicTab';
+import { PeriodicSkeleton, StatementSkeleton, StatsSkeleton } from './ReportSkeletons';
 import { DEFAULT_PRESET, defaultPeriod, PRESETS, presetRange, validateRange, type Preset } from './range';
 import { emptyScope, ScopePicker, type Scope } from './ScopePicker';
 import { Segmented } from '../../ui/Segmented';
@@ -31,6 +32,18 @@ const PRESET_OPTIONS: { value: Preset; label: string }[] = [
 ];
 
 const PERIODS: readonly ReportPeriod[] = ['Daily', 'Weekly', 'Monthly'];
+
+// The chosen tab's own loading shape while the customer's accounts load.
+function TabSkeleton({ tab, period, onPeriod }: { tab: (typeof TABS)[number]['id']; period: ReportPeriod; onPeriod: (p: ReportPeriod) => void }) {
+  if (tab === 'ekstre') return <StatementSkeleton />;
+  if (tab === 'istatistik') return <StatsSkeleton />;
+  return (
+    <>
+      <Segmented label="Dönem" value={period} options={PERIOD_OPTIONS} onChange={onPeriod} />
+      <PeriodicSkeleton />
+    </>
+  );
+}
 
 export function ReportsPage() {
   const { user } = useSession();
@@ -69,7 +82,7 @@ export function ReportsPage() {
   const statementAccount = scope.accountId || (isAdmin ? '' : (accounts.data?.[0]?.id ?? ''));
 
   let body;
-  if (!isAdmin && accounts.isPending) body = <Panel padded={false}><Loading tiles={3} rows={4} /></Panel>;
+  if (!isAdmin && accounts.isPending) body = <TabSkeleton tab={tab} period={period} onPeriod={(p) => update({ period: p })} />;
   else if (!isAdmin && accounts.isError) body = <Panel><LoadError error={accounts.error} onRetry={() => accounts.refetch()} /></Panel>;
   else if (!isAdmin && (accounts.data ?? []).length === 0)
     body = <Panel><EmptyState title="Henüz hesabınız yok." description="Rapor almak için önce bir hesap açın." /></Panel>;

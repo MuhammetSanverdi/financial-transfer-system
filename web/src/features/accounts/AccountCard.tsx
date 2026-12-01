@@ -4,6 +4,7 @@ import type { Account } from '../../api/queries';
 import { accountStatusLabels, currencyNames } from '../../lib/labels';
 import { IconPlus } from '../../ui/icons';
 import { Money } from '../../ui/Money';
+import { Bone } from '../../ui/Skeleton';
 import { AccountNumber } from './AccountNumber';
 import styles from './AccountCard.module.css';
 
@@ -42,6 +43,27 @@ export function AccountCard({ account: a, variant = 'tile' }: Props) {
       <div>
         <div className={styles.balanceLabel}>Kullanılabilir bakiye{hero ? ` · ${currencyNames[a.currency]}` : ''}</div>
         <Money amount={a.balance} currency={a.currency} inline className={styles.balance} />
+      </div>
+    </div>
+  );
+}
+
+/** The card's frame with grey lines where its text goes; a hero keeps an h1 for focus and screen readers. */
+export function AccountCardSkeleton({ variant = 'tile' }: { variant?: 'tile' | 'hero' }) {
+  const hero = variant === 'hero';
+  return (
+    <div className={hero ? `${styles.card} ${styles.hero}` : styles.card} aria-hidden={hero ? undefined : true}>
+      <div className={styles.top}>
+        <div className={styles.ident}>
+          {hero ? <h1 className="sr-only">Hesap detayı</h1> : null}
+          <Bone width={hero ? 150 : 110} height={hero ? 18 : 15} className={styles.boneName} />
+          <Bone width={hero ? 190 : 90} height={13} className={styles.boneNumber} />
+        </div>
+        <Bone width={hero ? 64 : 40} height={22} radius={hero ? 999 : 6} />
+      </div>
+      <div>
+        <Bone width={hero ? 150 : 110} height={12} className={styles.boneLabel} />
+        <Bone width={hero ? 180 : 130} height={hero ? 34 : 24} className={styles.boneBalance} />
       </div>
     </div>
   );

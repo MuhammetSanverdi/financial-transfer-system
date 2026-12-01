@@ -6,7 +6,9 @@ import { useReturnState } from '../history/returnTo';
 import { EmptyState } from '../../ui/EmptyState';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
-import { LoadError, Loading } from '../accounts/states';
+import { Refreshing } from '../../ui/Skeleton';
+import { LoadError } from '../accounts/states';
+import { StatementSkeleton } from './ReportSkeletons';
 import styles from './Reports.module.css';
 
 type Props = { accountId: string; range: ReportRange };
@@ -16,7 +18,7 @@ export function StatementTab({ accountId, range }: Props) {
   const returnState = useReturnState();
 
   if (accountId === '') return <Panel><EmptyState title="Hesap seçin." description="Ekstre tek bir hesap için hazırlanır." /></Panel>;
-  if (statement.isPending) return <Panel padded={false}><Loading tiles={3} rows={4} /></Panel>;
+  if (statement.isPending) return <StatementSkeleton />;
   if (statement.isError) return <Panel><LoadError error={statement.error} onRetry={() => statement.refetch()} title="Ekstre yüklenemedi." /></Panel>;
 
   const s = statement.data;
@@ -28,7 +30,7 @@ export function StatementTab({ accountId, range }: Props) {
   ];
 
   return (
-    <>
+    <Refreshing active={statement.isPlaceholderData} resultKey={JSON.stringify([accountId, range])} className={styles.panel}>
       <section className={styles.stats} aria-label="Ekstre özeti">
         {figures.map(([label, amount, direction]) => (
           <div key={label} className={styles.stat}>
@@ -75,6 +77,6 @@ export function StatementTab({ accountId, range }: Props) {
           </div>
         )}
       </Panel>
-    </>
+    </Refreshing>
   );
 }

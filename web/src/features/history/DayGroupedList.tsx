@@ -4,6 +4,7 @@ import { dayLabel, formatTime } from '../../lib/dates';
 import { formatAmount } from '../../lib/money';
 import { IconClose, IconDeposit, IconReceive, IconSend, IconSwap, IconWithdraw } from '../../ui/icons';
 import { Money } from '../../ui/Money';
+import { Bone, SkeletonRegion } from '../../ui/Skeleton';
 import { StatusText } from '../../ui/StatusText';
 import { endOfDayBalance, groupByDay } from './dayGroups';
 import { TransactionAmount, TransactionLink } from './TransactionParts';
@@ -119,5 +120,41 @@ export function DayGroupedList({ items, variant, grouped = true, endOfDay = fals
         );
       })}
     </div>
+  );
+}
+
+/** The list's own day header and rows in grey, so the loaded list lands in the same boxes. */
+type SkeletonProps = { rows?: number; days?: number; grouped?: boolean; announce?: boolean };
+
+export function DayGroupedListSkeleton({ rows = 6, days = 1, grouped = true, announce = true }: SkeletonProps) {
+  // Rows spread over the days, earlier days taking the remainder.
+  const groups = grouped ? Array.from({ length: days }, (_, d) => Math.ceil((rows - d) / days)) : [rows];
+  return (
+    <SkeletonRegion className={styles.list} label={announce ? undefined : null}>
+      {groups.map((count, d) => (
+        <div key={d} className={styles.day}>
+          {grouped ? (
+            <div className={styles.dayHead}>
+              <Bone width={120} height={13} className={styles.boneLine} />
+            </div>
+          ) : null}
+          <ul className={styles.rows}>
+            {Array.from({ length: count }, (_, i) => (
+              <li key={i} className={styles.row}>
+                <Bone width={40} height={40} radius="50%" />
+                <div className={styles.text}>
+                  <Bone width="min(180px, 70%)" height={14} className={styles.boneLine} />
+                  <Bone width="min(120px, 50%)" height={12} className={styles.boneLine} />
+                </div>
+                <div className={styles.end}>
+                  <Bone width={84} height={14} className={styles.boneLine} />
+                  <Bone width={64} height={11} className={styles.boneLine} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </SkeletonRegion>
   );
 }

@@ -65,6 +65,13 @@
 .kpiVolume {
   grid-column: 1 / -1;
 }
+.kpiMinors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+  min-height: 20px;
+}
 .kpiMinor {
   font-size: 14px;
   font-weight: 600;
@@ -210,4 +217,9 @@
   .id {
     display: table-cell;
   }
+}
+
+/* skeleton: two grey lines in the place of title and parties */
+.boneLines {
+  gap: 8px;
 }

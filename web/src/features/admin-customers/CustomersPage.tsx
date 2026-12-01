@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CUSTOMER_PAGE_SIZE, useCustomers } from '../../api/queries';
 import { formatDay } from '../../lib/dates';
@@ -6,13 +6,36 @@ import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { Field } from '../../ui/Field';
 import { Panel } from '../../ui/Panel';
-import { LoadError, Loading } from '../accounts/states';
+import { Bone, Refreshing, SkeletonRegion } from '../../ui/Skeleton';
+import { LoadError } from '../accounts/states';
 import { CustomerFormDialog } from './CustomerFormDialog';
 import page from '../../app/Page.module.css';
 import stack from '../../ui/StackedRows.module.css';
 import styles from './AdminCustomers.module.css';
 
 const DEBOUNCE_MS = 300;
+
+// Same head for the skeleton rows and the real ones.
+function CustomersTable({ children }: { children: ReactNode }) {
+  return (
+    <div className={styles.scroll}>
+      <table className={`${styles.table} ${styles.fixed} ${stack.stacked}`}>
+        <thead>
+          <tr>
+            <th scope="col">Müşteri</th>
+            <th scope="col">E-posta</th>
+            <th scope="col">Telefon</th>
+            <th scope="col" className={styles.right}>
+              Hesap
+            </th>
+            <th scope="col">Kayıt</th>
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
 
 export function CustomersPage() {
   const navigate = useNavigate();
@@ -55,7 +78,32 @@ export function CustomersPage() {
   const noCustomers = customers.isSuccess && total === 0 && !q;
 
   let body;
-  if (customers.isPending) body = <Loading />;
+  if (customers.isPending)
+    body = (
+      <SkeletonRegion>
+        <CustomersTable>
+          {Array.from({ length: 8 }, (_, i) => (
+            <tr key={i} className={stack.row}>
+              <td className={stack.lead}>
+                <Bone width={130} height={14} inline />
+              </td>
+              <td className={stack.sub}>
+                <Bone width={170} height={12} inline />
+              </td>
+              <td className={stack.full}>
+                <Bone width={100} height={12} inline />
+              </td>
+              <td className={`${styles.right} ${stack.end}`}>
+                <Bone width={16} height={12} inline />
+              </td>
+              <td className={stack.subEnd}>
+                <Bone width={72} height={12} inline />
+              </td>
+            </tr>
+          ))}
+        </CustomersTable>
+      </SkeletonRegion>
+    );
   else if (customers.isError) body = <LoadError title="Müşteriler yüklenemedi." error={customers.error} onRetry={() => customers.refetch()} />;
   else if (total === 0)
     body = q ? (
@@ -67,41 +115,26 @@ export function CustomersPage() {
     body = <EmptyState title="Bu sayfada kayıt yok." action={<Button onClick={() => goToPage(1)}>İlk sayfaya dön</Button>} />;
   else
     body = (
-      <>
-        <div className={styles.scroll}>
-          <table className={`${styles.table} ${stack.stacked}`}>
-            <thead>
-              <tr>
-                <th scope="col">Müşteri</th>
-                <th scope="col">E-posta</th>
-                <th scope="col">Telefon</th>
-                <th scope="col" className={styles.right}>
-                  Hesap
-                </th>
-                <th scope="col">Kayıt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.items.map((c) => (
-                <tr key={c.id} className={`${styles.linkRow} ${stack.row}`}>
-                  <td className={stack.lead}>
-                    {/* Stretched over the row by CSS: the whole row opens the customer. */}
-                    <Link to={`/yonetim/musteriler/${c.id}`} className={styles.name}>
-                      {c.fullName}
-                    </Link>
-                  </td>
-                  <td className={`${styles.muted} ${styles.wrap} ${stack.sub}`}>{c.email}</td>
-                  <td className={`${styles.muted} ${stack.full} num`}>{c.phoneNumber}</td>
-                  <td className={`${styles.right} ${stack.end} num`}>
-                    {c.accountCount}
-                    <span className={styles.phoneOnly}> hesap</span>
-                  </td>
-                  <td className={`${styles.muted} ${stack.subEnd} num`}>{formatDay(c.createdAt)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+      <Refreshing active={customers.isPlaceholderData} resultKey={`${q}|${pageNumber}`}>
+        <CustomersTable>
+          {data?.items.map((c) => (
+            <tr key={c.id} className={`${styles.linkRow} ${stack.row}`}>
+              <td className={stack.lead}>
+                {/* Stretched over the row by CSS: the whole row opens the customer. */}
+                <Link to={`/yonetim/musteriler/${c.id}`} className={styles.name}>
+                  {c.fullName}
+                </Link>
+              </td>
+              <td className={`${styles.muted} ${styles.wrap} ${stack.sub}`}>{c.email}</td>
+              <td className={`${styles.muted} ${stack.full} num`}>{c.phoneNumber}</td>
+              <td className={`${styles.right} ${stack.end} num`}>
+                {c.accountCount}
+                <span className={styles.phoneOnly}> hesap</span>
+              </td>
+              <td className={`${styles.muted} ${stack.subEnd} num`}>{formatDay(c.createdAt)}</td>
+            </tr>
+          ))}
+        </CustomersTable>
         <div className={styles.foot}>
           <span className="num" aria-live="polite">
             {from}–{to} / {total}
@@ -115,7 +148,7 @@ export function CustomersPage() {
             </Button>
           </div>
         </div>
-      </>
+      </Refreshing>
     );
 
   return (
@@ -124,6 +157,11 @@ export function CustomersPage() {
         <div>
           <h1 className={page.title}>Müşteriler</h1>
           {customers.isSuccess ? <p className={`${page.sub} num`}>{total} müşteri</p> : null}
+          {customers.isPending ? (
+            <p className={page.sub}>
+              <Bone width={72} height={11} inline />
+            </p>
+          ) : null}
         </div>
         {noCustomers ? null : (
           <Button variant="primary" onClick={() => setCreating(true)}>

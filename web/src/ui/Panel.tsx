@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import styles from './Panel.module.css';
 
 type Props = {
-  title?: string;
+  // Usually text; a skeleton may pass a grey line.
+  title?: ReactNode;
   // Right side of the header, e.g. a link or a filter.
   action?: ReactNode;
   // Body padding; tables usually go edge to edge.

@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../../api/session';
@@ -21,6 +21,31 @@ describe('AccountDetailPage', () => {
     session.clear();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('AccountDetailPage_NewFilter_KeepsRowsDimmedUntilNewOnesArrive', async () => {
+    const user = userEvent.setup();
+    let release: (response: Response) => void = () => {};
+    const route = routeFetch({
+      'GET /api/accounts/a1': json({ data: account() }),
+      'GET /api/accounts/a1/transactions': json({ data: historyPage([historyItem()]) }),
+    });
+    fetchMock.mockImplementation((input: string, init?: RequestInit) =>
+      input.includes('Type=Deposit') ? new Promise<Response>((resolve) => (release = resolve)) : route(input, init),
+    );
+    renderApp('/hesaplar/a1');
+    const row = await screen.findByRole('link', { name: 'Giden transfer' });
+
+    await user.click(screen.getByRole('button', { name: 'Yatırma' }));
+
+    // The old rows stay in place, marked busy, instead of collapsing to a skeleton.
+    await waitFor(() => expect(row.closest('[aria-busy="true"]')).not.toBeNull());
+    expect(row).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Yükleniyor' })).not.toBeInTheDocument();
+
+    release(json({ data: historyPage([]) }));
+    expect(await screen.findByText('Bu filtrelerle işlem yok')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Giden transfer' })).not.toBeInTheDocument();
   });
 
   it('AccountDetailPage_LoadMore_AppendsNextPage', async () => {

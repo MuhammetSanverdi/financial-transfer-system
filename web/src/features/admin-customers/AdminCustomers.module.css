@@ -118,3 +118,26 @@
     width: 100%;
   }
 }
+
+/* customer list: fixed columns, so a new search or page does not reflow the table under the cursor */
+@media (min-width: 640px) {
+  .fixed {
+    table-layout: fixed;
+  }
+  .fixed th:nth-child(1) {
+    width: 24%;
+  }
+  .fixed th:nth-child(2) {
+    width: 32%;
+  }
+  .fixed th:nth-child(3) {
+    width: 18%;
+  }
+  .fixed th:nth-child(4) {
+    width: 10%;
+  }
+  .fixed td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

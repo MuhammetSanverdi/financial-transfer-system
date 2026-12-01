@@ -23,9 +23,11 @@ export function TransferModal({ intent, draft, setDraft, fromId, onClose, return
   const titleId = useId();
 
   // Gated on data, not on status: a failed background refetch must not unmount the flow.
-  if (accounts.data !== undefined && active.length > 0) {
+  // While loading the same flow shows disabled, so the modal does not resize or remount.
+  if (accounts.isPending || (accounts.data !== undefined && active.length > 0)) {
     return (
       <TransferFlow
+        loading={accounts.isPending}
         accounts={active}
         initialSourceId={fromId}
         intent={intent}

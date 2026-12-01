@@ -42,7 +42,8 @@ describe('BatchTransferPage', () => {
 
   async function fillRows(rows: [string, string][]) {
     const user = userEvent.setup();
-    await screen.findByLabelText('1. alıcı hesap numarası');
+    // The form shows disabled while the accounts load.
+    await waitFor(() => expect(screen.getByLabelText('1. alıcı hesap numarası')).toBeEnabled());
     for (let i = 0; i < rows.length; i++) {
       if (i > 0) await user.click(screen.getByRole('button', { name: 'Alıcı ekle' }));
       await user.type(screen.getByLabelText(`${i + 1}. alıcı hesap numarası`), rows[i][0]);
@@ -74,7 +75,7 @@ describe('BatchTransferPage', () => {
     fetchMock.mockImplementation(routeFetch({ 'GET /api/accounts/me': json({ data: [tl, usd] }) }));
     renderApp('/toplu-transfer');
 
-    expect(await screen.findByRole('combobox', { name: 'Gönderen hesap' })).toHaveTextContent('Vadesiz TL · •••• 4821');
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Gönderen hesap' })).toHaveTextContent('Vadesiz TL · •••• 4821'));
   });
 
   it('BatchTransferPage_TotalIsSumInCents', async () => {

@@ -59,7 +59,9 @@ describe('ReportsPage', () => {
     );
     renderApp('/raporlar?tab=istatistik');
 
-    const label = await screen.findByText('Başarı oranı');
+    // The skeleton already shows the labels; wait for the table.
+    await screen.findByRole('cell', { name: 'Transfer' });
+    const label = screen.getByText('Başarı oranı');
     expect(within(label.parentElement as HTMLElement).getByText('%75')).toBeInTheDocument();
     expect(screen.getByRole('cell', { name: 'Transfer' })).toBeInTheDocument();
   });
@@ -96,7 +98,9 @@ describe('ReportsPage', () => {
     );
     renderApp('/raporlar');
 
-    const opening = await screen.findByText('Açılış bakiyesi');
+    // The skeleton already shows the labels; wait for the rows.
+    await screen.findByRole('link', { name: 'Para yatırma' });
+    const opening = screen.getByText('Açılış bakiyesi');
     expect(opening.parentElement).toHaveTextContent('1.000,00 ₺');
     expect(screen.getByText('Kapanış bakiyesi').parentElement).toHaveTextContent('1.250,50 ₺');
     expect(screen.getByRole('link', { name: 'Para yatırma' })).toHaveAttribute('href', '/islemler/TX-1');

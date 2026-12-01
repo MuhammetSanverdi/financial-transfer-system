@@ -6,11 +6,13 @@ import { fromCents, toCents } from '../../lib/money';
 import { EmptyState } from '../../ui/EmptyState';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
-import { LoadError, Loading } from '../accounts/states';
+import { Refreshing } from '../../ui/Skeleton';
+import { LoadError } from '../accounts/states';
+import { PeriodicSkeleton } from './ReportSkeletons';
 import { Segmented } from '../../ui/Segmented';
 import styles from './Reports.module.css';
 
-const PERIODS: { value: ReportPeriod; label: string }[] = [
+export const PERIODS: { value: ReportPeriod; label: string }[] = [
   { value: 'Daily', label: 'Günlük' },
   { value: 'Weekly', label: 'Haftalık' },
   { value: 'Monthly', label: 'Aylık' },
@@ -30,7 +32,7 @@ export function PeriodicTab({ range, scope, period, onPeriod }: Props) {
   const report = usePeriodicReport(period, range, scope);
 
   let body;
-  if (report.isPending) body = <Panel padded={false}><Loading tiles={3} rows={4} /></Panel>;
+  if (report.isPending) body = <PeriodicSkeleton />;
   else if (report.isError) body = <Panel><LoadError error={report.error} onRetry={() => report.refetch()} title="Rapor yüklenemedi." /></Panel>;
   else if (report.data.length === 0) body = <Panel><EmptyState title="Bu aralıkta hareket yok." description="Başka bir tarih aralığı deneyin." /></Panel>;
   else {
@@ -38,11 +40,11 @@ export function PeriodicTab({ range, scope, period, onPeriod }: Props) {
       (g) => g.items.length > 0,
     );
     body = (
-      <>
+      <Refreshing active={report.isPlaceholderData} resultKey={JSON.stringify([period, range, scope])} className={styles.panel}>
         {groups.map((g) => (
           <CurrencyReport key={g.currency} period={period} currency={g.currency} items={g.items} />
         ))}
-      </>
+      </Refreshing>
     );
   }
 

@@ -243,3 +243,8 @@
 .stepConfirm {
   flex: 1.4 1 0;
 }
+
+/* only groups the form's fields so they can be disabled together; adds no box */
+.fieldset {
+  display: contents;
+}

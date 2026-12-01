@@ -19,9 +19,9 @@ import { CopyButton } from '../../ui/CopyButton';
 import { IconCard, IconPrint, IconSwap } from '../../ui/icons';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
-import { ReceiptCard, type ReceiptRow } from '../../ui/ReceiptCard';
+import { ReceiptCard, ReceiptSkeleton, type ReceiptRow } from '../../ui/ReceiptCard';
 import { StatusText } from '../../ui/StatusText';
-import { LoadError, Loading } from '../accounts/states';
+import { LoadError } from '../accounts/states';
 import { useSendMoney } from '../transfer/SendMoney';
 import { returnTarget } from './returnTo';
 import page from '../../app/Page.module.css';
@@ -63,20 +63,28 @@ export function TransactionDetailPage() {
   const direction = t && isCustomer ? ownDirection(t, own) : null;
   const back = returnTarget(location.state, user?.role ?? '') ?? fallbackBack(t, isCustomer, own);
 
-  if (!t) {
+  if (!t && transaction.isError) {
     return (
       <div className={page.page}>
         <div className={page.head}>
           <BackLink to={back.to} label={back.label} />
           <h1 className={page.title}>İşlem detayı</h1>
         </div>
-        <Panel padded={transaction.isError}>
-          {transaction.isError ? (
-            <LoadError error={transaction.error} onRetry={() => transaction.refetch()} />
-          ) : (
-            <Loading tiles={1} rows={4} />
-          )}
+        <Panel>
+          <LoadError error={transaction.error} onRetry={() => transaction.refetch()} />
         </Panel>
+      </div>
+    );
+  }
+
+  // Loading: the receipt's own frame, so the loaded one lands in the same place.
+  if (!t) {
+    return (
+      <div className={page.page}>
+        <BackLink to={back.to} label={back.label} />
+        <div className={styles.center}>
+          <ReceiptSkeleton heading={<h1>İşlem detayı</h1>} />
+        </div>
       </div>
     );
   }

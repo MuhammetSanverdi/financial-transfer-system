@@ -4,7 +4,7 @@ import type { Currency } from '../../lib/labels';
 import { fromCents, toCents } from '../../lib/money';
 import { Button } from '../../ui/Button';
 import { Money } from '../../ui/Money';
-import { SkeletonLine } from '../../ui/Skeleton';
+import { Bone, Refreshing, SkeletonLine } from '../../ui/Skeleton';
 import styles from './AdminTransactions.module.css';
 
 const CURRENCY_ORDER: Currency[] = ['TRY', 'USD', 'EUR'];
@@ -38,41 +38,54 @@ export function KpiStrip({ range, customerId, rangeLabel }: Props) {
   const figure = (value: ReactNode) => (s ? value : <SkeletonLine width={90} />);
 
   return (
-    <section className={styles.kpis} aria-label={`Göstergeler · ${rangeLabel}`}>
-      <div className={styles.kpi}>
-        <div className={styles.kpiLabel}>İşlem sayısı</div>
-        <div className={`${styles.kpiValue} num`}>{figure(count.format(total))}</div>
-        <div className={styles.kpiSub}>{rangeLabel}</div>
-      </div>
-      <div className={styles.kpi}>
-        <div className={styles.kpiLabel}>Gerçekleşmeyen</div>
-        <div className={`${styles.kpiValue} num`}>{figure(count.format(s?.totalFailed ?? 0))}</div>
-        <div className={`${styles.kpiSub} num`}>{s && total > 0 ? `${percent.format(s.totalFailed / total)} oranında` : '—'}</div>
-      </div>
-      <div className={`${styles.kpi} ${styles.kpiVolume}`}>
-        <div className={styles.kpiLabel}>Hacim · tamamlanan</div>
-        {s ? (
-          <VolumeList items={volumes(s)} />
-        ) : (
-          <div className={styles.kpiValue}>
-            <SkeletonLine width={110} />
-          </div>
-        )}
-      </div>
-    </section>
+    <Refreshing active={stats.isPlaceholderData}>
+      <section className={styles.kpis} aria-label={`Göstergeler · ${rangeLabel}`}>
+        <div className={styles.kpi}>
+          <div className={styles.kpiLabel}>İşlem sayısı</div>
+          <div className={`${styles.kpiValue} num`}>{figure(count.format(total))}</div>
+          <div className={styles.kpiSub}>{rangeLabel}</div>
+        </div>
+        <div className={styles.kpi}>
+          <div className={styles.kpiLabel}>Gerçekleşmeyen</div>
+          <div className={`${styles.kpiValue} num`}>{figure(count.format(s?.totalFailed ?? 0))}</div>
+          <div className={`${styles.kpiSub} num`}>{s && total > 0 ? `${percent.format(s.totalFailed / total)} oranında` : '—'}</div>
+        </div>
+        <div className={`${styles.kpi} ${styles.kpiVolume}`}>
+          <div className={styles.kpiLabel}>Hacim · tamamlanan</div>
+          {s ? (
+            <VolumeList items={volumes(s)} />
+          ) : (
+            <>
+              <div className={styles.kpiValue}>
+                <SkeletonLine width={110} />
+              </div>
+              <div className={styles.kpiMinors}>
+                <Bone width={150} height={12} inline />
+              </div>
+            </>
+          )}
+        </div>
+      </section>
+    </Refreshing>
   );
 }
 
-// First currency as the headline figure, the others as small lines below it.
+// First currency as the headline figure, the others on one line below it. That line is always there,
+// so the strip is as tall with one currency as with three, and while loading.
 function VolumeList({ items }: { items: { currency: Currency; amount: number }[] }) {
-  if (items.length === 0) return <div className={`${styles.kpiValue} num`}>—</div>;
   const [first, ...rest] = items;
   return (
     <>
-      <Money amount={first.amount} currency={first.currency} inline className={styles.kpiValue} />
-      {rest.map((v) => (
-        <Money key={v.currency} amount={v.amount} currency={v.currency} inline className={styles.kpiMinor} />
-      ))}
+      {first ? (
+        <Money amount={first.amount} currency={first.currency} inline className={styles.kpiValue} />
+      ) : (
+        <div className={`${styles.kpiValue} num`}>—</div>
+      )}
+      <div className={styles.kpiMinors}>
+        {rest.map((v) => (
+          <Money key={v.currency} amount={v.amount} currency={v.currency} inline className={styles.kpiMinor} />
+        ))}
+      </div>
     </>
   );
 }

@@ -13,7 +13,8 @@ import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
 import { AccountNumber } from '../accounts/AccountNumber';
 import { OpenAccountDialog } from '../accounts/OpenAccountDialog';
-import { LoadError, Loading } from '../accounts/states';
+import { Bone, SkeletonRegion } from '../../ui/Skeleton';
+import { LoadError } from '../accounts/states';
 import { AccountStatusDialog } from './AccountStatusDialog';
 import { CustomerFormDialog } from './CustomerFormDialog';
 import page from '../../app/Page.module.css';
@@ -30,18 +31,19 @@ export function CustomerDetailPage() {
   if (customer.error instanceof ApiError && customer.error.status === 404) return <NotFound />;
 
   const c = customer.data;
-  if (!c) {
+  if (!c && customer.isError) {
     return (
       <div className={page.page}>
         <div className={page.head}>
           <h1 className={page.title}>Müşteri detayı</h1>
         </div>
-        <Panel padded={!customer.isPending}>
-          {customer.isError ? <LoadError error={customer.error} onRetry={() => customer.refetch()} /> : <Loading rows={3} />}
+        <Panel>
+          <LoadError error={customer.error} onRetry={() => customer.refetch()} />
         </Panel>
       </div>
     );
   }
+  if (!c) return <CustomerDetailSkeleton />;
 
   return (
     <div className={page.page}>
@@ -141,5 +143,83 @@ export function CustomerDetailPage() {
       <OpenAccountDialog open={opening} customerId={c.id} onClose={() => setOpening(false)} />
       <AccountStatusDialog account={statusFor} onClose={() => setStatusFor(null)} />
     </div>
+  );
+}
+
+const INFO_LABELS = ['E-posta', 'Telefon', 'Kimlik numarası', 'Kayıt tarihi'];
+
+// The loaded page's head, panels and table head, with grey values; its actions wait disabled.
+function CustomerDetailSkeleton() {
+  return (
+    <SkeletonRegion className={page.page}>
+      <div className={`${page.head} ${styles.head}`}>
+        <div>
+          <BackLink to="/yonetim/musteriler" label="Müşteriler" />
+          <h1 className={page.title}>
+            <span className="sr-only">Müşteri detayı</span>
+            <Bone width={200} height="0.8em" inline />
+          </h1>
+        </div>
+      </div>
+      <Panel title="İletişim" action={<Button disabled>Düzenle</Button>}>
+        <dl className={styles.info}>
+          {INFO_LABELS.map((label) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                <Bone width={140} height={13} inline />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Panel>
+      <Panel
+        title="Hesaplar"
+        padded={false}
+        action={
+          <Button variant="primary" disabled>
+            Hesap aç
+          </Button>
+        }
+      >
+        <div className={styles.scroll}>
+          <table className={`${styles.table} ${stack.stacked}`}>
+            <thead>
+              <tr>
+                <th scope="col">Hesap</th>
+                <th scope="col">Durum</th>
+                <th scope="col" className={styles.right}>
+                  Bakiye
+                </th>
+                <th scope="col" className={styles.right}>
+                  İşlem
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: 2 }, (_, i) => (
+                <tr key={i} className={stack.row}>
+                  <td className={`${stack.lead} ${stack.tall}`}>
+                    <Bone width={110} height={14} inline />
+                    <div>
+                      <Bone width={90} height={12} inline />
+                    </div>
+                  </td>
+                  <td className={stack.subEnd}>
+                    <Bone width={36} height={12} inline />
+                  </td>
+                  <td className={`${styles.right} ${stack.end}`}>
+                    <Bone width={96} height={14} inline />
+                  </td>
+                  <td className={`${styles.right} ${styles.action} ${stack.full}`}>
+                    <Bone width={84} height={36} radius="var(--radius-control)" inline />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </SkeletonRegion>
   );
 }

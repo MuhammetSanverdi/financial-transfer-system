@@ -12,12 +12,13 @@ import { Button, ButtonLink } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { IconDownload, IconSend } from '../../ui/icons';
 import { Panel } from '../../ui/Panel';
+import { Bone, Refreshing } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { useWide } from '../../ui/usePhone';
-import { AccountCard } from '../accounts/AccountCard';
-import { LoadError, Loading } from '../accounts/states';
+import { AccountCard, AccountCardSkeleton } from '../accounts/AccountCard';
+import { LoadError } from '../accounts/states';
 import { useSendMoney } from '../transfer/SendMoney';
-import { DayGroupedList } from './DayGroupedList';
+import { DayGroupedList, DayGroupedListSkeleton } from './DayGroupedList';
 import { HistoryControls } from './HistoryControls';
 import { HistoryFilters } from './HistoryFilters';
 import { LoadMore } from './LoadMore';
@@ -39,17 +40,24 @@ export function AccountDetailPage() {
     role === 'Admin'
       ? account.data && { to: `/yonetim/musteriler/${account.data.customerId}`, label: 'Müşteri' }
       : { to: '/hesaplar', label: 'Hesaplarım' };
-  const backLink = back ? <BackLink to={back.to} label={back.label} /> : null;
+  // An admin's link needs the owner, so its line is held until the account arrives.
+  const backLink = back ? (
+    <BackLink to={back.to} label={back.label} />
+  ) : (
+    <span className={page.back} aria-hidden="true">
+      <Bone width={72} height={14} />
+    </span>
+  );
 
-  if (!account.data) {
+  if (account.isError && !account.data) {
     return (
       <div className={page.page}>
         <div className={page.head}>
           {backLink}
           <h1 className={page.title}>Hesap detayı</h1>
         </div>
-        <Panel padded={account.isError}>
-          {account.isError ? <LoadError error={account.error} onRetry={() => account.refetch()} /> : <Loading tiles={2} rows={5} />}
+        <Panel>
+          <LoadError error={account.error} onRetry={() => account.refetch()} />
         </Panel>
       </div>
     );
@@ -58,12 +66,13 @@ export function AccountDetailPage() {
   return (
     <div className={page.page}>
       {backLink}
-      <Filled account={account.data} isCustomer={role === 'Customer'} />
+      <Filled id={id} account={account.data} isCustomer={role === 'Customer'} />
     </div>
   );
 }
 
-function Filled({ account: a, isCustomer }: { account: Account; isCustomer: boolean }) {
+// Laid out from the first frame: until the account arrives its card is grey and its actions are disabled.
+function Filled({ id, account: a, isCustomer }: { id: string; account: Account | undefined; isCustomer: boolean }) {
   const toast = useToast();
   const wide = useWide();
   const { openSendMoney } = useSendMoney();
@@ -72,13 +81,14 @@ function Filled({ account: a, isCustomer }: { account: Account; isCustomer: bool
   const filter = readFilter(params);
   const api = toApiFilter(filter);
   const errors = api.ok ? {} : api.errors;
-  const history = useAccountHistory(a.id, api.ok ? api.query : {}, api.ok);
+  // Waits for the account: an unknown or foreign one is a not-found page, not a failed list.
+  const history = useAccountHistory(id, api.ok ? api.query : {}, api.ok && a !== undefined);
 
   const setFilter = (next: HistoryFilter) => setParams(writeFilter(next));
   const clear = () => setParams({});
 
   async function exportCsv() {
-    if (!api.ok) return;
+    if (!api.ok || !a) return;
     setExporting(true);
     try {
       const query = new URLSearchParams(api.query);
@@ -99,18 +109,18 @@ function Filled({ account: a, isCustomer }: { account: Account; isCustomer: bool
   let body;
   if (!api.ok)
     body = <EmptyState title="Filtreleri düzeltin." description="İşaretli alanlar geçersiz; liste bu yüzden yüklenmedi." />;
-  else if (history.isPending) body = <Loading />;
+  else if (history.isPending) body = <DayGroupedListSkeleton grouped={byDate} />;
   else if (history.isError)
     body = <LoadError title="İşlemler yüklenemedi." error={history.error} onRetry={() => history.refetch()} />;
   else if (items.length === 0)
     body = narrows(filter) ? (
       <EmptyState title="Bu filtrelerle işlem yok" action={<Button onClick={clear}>Filtreleri temizle</Button>} />
     ) : (
-      <EmptyState title="Henüz işlem yok." description={`${a.name} hesabında hareket yok.`} />
+      <EmptyState title="Henüz işlem yok." description={a ? `${a.name} hesabında hareket yok.` : 'Bu hesapta hareket yok.'} />
     );
   else
     body = (
-      <>
+      <Refreshing active={history.isPlaceholderData} resultKey={JSON.stringify(api.ok ? api.query : {})}>
         {/* A day's closing balance is only known when the list is newest first and shows every row of the day. */}
         <DayGroupedList
           items={items}
@@ -121,51 +131,52 @@ function Filled({ account: a, isCustomer }: { account: Account; isCustomer: bool
         <LoadMore
           count={items.length}
           hasMore={history.hasNextPage}
-          loading={history.isFetchingNextPage}
+          loading={history.isFetchingNextPage || history.isPlaceholderData}
           failed={history.isFetchNextPageError}
           onMore={() => void history.fetchNextPage()}
         />
-      </>
+      </Refreshing>
     );
 
   return (
     <div className={styles.layout}>
       <div className={styles.rail}>
         <section className={styles.head} aria-label="Hesap">
-          <AccountCard account={a} variant="hero" />
+          {a ? <AccountCard account={a} variant="hero" /> : <AccountCardSkeleton variant="hero" />}
           <div className={styles.actions}>
             {/* A passive account cannot send money, so it gets no send action. */}
-            {a.status === 'Active' && isCustomer ? (
+            {(!a || a.status === 'Active') && isCustomer ? (
               <Button
                 variant="primary"
                 size="lg"
                 className={styles.send}
                 aria-haspopup="dialog"
-                onClick={(e) => openSendMoney({ sourceAccountId: a.id, opener: e.currentTarget })}
+                disabled={!a}
+                onClick={(e) => openSendMoney({ sourceAccountId: id, opener: e.currentTarget })}
               >
                 <IconSend />
                 Para gönder
               </Button>
             ) : null}
             {isCustomer ? (
-              <ButtonLink to={`/raporlar?hesap=${encodeURIComponent(a.id)}`} size="lg">
+              <ButtonLink to={`/raporlar?hesap=${encodeURIComponent(id)}`} size="lg">
                 <IconDownload />
                 Ekstre
               </ButtonLink>
             ) : null}
-            <Button size="lg" onClick={exportCsv} busy={exporting} disabled={!api.ok}>
+            <Button size="lg" onClick={exportCsv} busy={exporting} disabled={!api.ok || !a}>
               CSV indir
             </Button>
           </div>
         </section>
-        {wide ? <HistoryFilters filter={filter} errors={errors} currency={a.currency} onChange={setFilter} mode="panel" titled /> : null}
+        {wide ? <HistoryFilters filter={filter} errors={errors} currency={a?.currency} onChange={setFilter} mode="panel" titled /> : null}
       </div>
 
       <section className={styles.list} aria-labelledby="history-title">
         <HistoryControls
           filter={filter}
           errors={errors}
-          currency={a.currency}
+          currency={a?.currency}
           onChange={setFilter}
           onClear={clear}
           panelElsewhere={wide}

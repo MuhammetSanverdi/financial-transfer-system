@@ -72,3 +72,16 @@
     background-position: -100% 0;
   }
 }
+
+.refreshing {
+  min-width: 0;
+  transition: opacity 160ms;
+}
+.refreshing[data-active] {
+  opacity: 0.55;
+}
+.bone.inline {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+}

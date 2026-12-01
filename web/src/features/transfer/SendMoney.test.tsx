@@ -76,7 +76,10 @@ describe('SendMoney', () => {
   // Opens the modal with the page's own "Para gönder" button.
   async function openModal(user: User) {
     await user.click(await pageButton());
-    return screen.findByRole('dialog', { name: 'Para gönder' });
+    const dialog = await screen.findByRole('dialog', { name: 'Para gönder' });
+    // It may open while the accounts load: the form shows disabled until then.
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Gönderen hesap' })).toBeEnabled());
+    return dialog;
   }
 
   // Fills the form step and continues to the confirm step.
@@ -85,7 +88,9 @@ describe('SendMoney', () => {
       await user.click(within(dialog).getByRole('combobox', { name: 'Gönderen hesap' }));
       await user.click(screen.getByRole('option', { name: /Vadesiz TL/ }));
     }
-    await user.type(await within(dialog).findByLabelText('Alıcı hesap numarası'), TARGET);
+    // The form shows disabled while the accounts load.
+    await waitFor(() => expect(within(dialog).getByLabelText('Alıcı hesap numarası')).toBeEnabled());
+    await user.type(within(dialog).getByLabelText('Alıcı hesap numarası'), TARGET);
     await user.type(within(dialog).getByLabelText('Tutar'), amount);
     if (description) await user.type(within(dialog).getByLabelText('Açıklama (isteğe bağlı)'), description);
     await user.click(within(dialog).getByRole('button', { name: 'Devam et' }));
@@ -174,9 +179,10 @@ describe('SendMoney', () => {
     fetchMock.mockImplementation(routeFetch(pageRoutes));
     const router = renderApp(path);
 
-    // Found inside the modal once the accounts are in.
+    // Inside the modal, enabled once the accounts are in.
     const combobox = await screen.findByRole('combobox', { name: 'Gönderen hesap' });
     expect(combobox.closest('[role="dialog"]')).toHaveAccessibleName('Para gönder');
+    await waitFor(() => expect(combobox).toBeEnabled());
     expect(combobox).toHaveTextContent(source);
     expect(router.state.location.pathname).toBe('/');
     expect(router.state.location.search).toBe('');
