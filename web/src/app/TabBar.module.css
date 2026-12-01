@@ -11,10 +11,12 @@
   gap: 2px;
   padding: 5px;
   border-radius: 16px;
-  background-color: rgba(20, 22, 27, 0.78);
-  -webkit-backdrop-filter: blur(12px) saturate(1.4);
-  backdrop-filter: blur(12px) saturate(1.4);
+  /* nearly opaque: rows scrolling underneath must not read through the labels */
+  background-color: rgba(20, 22, 27, 0.94);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  backdrop-filter: blur(20px) saturate(1.4);
   box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.45),
     inset 0 0 0 1px rgba(255, 255, 255, 0.07),
     inset 1px 1px 0 -0.5px rgba(255, 255, 255, 0.1);
 }
@@ -63,24 +65,14 @@
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
-/* the selected-nav dot, as in the side menu */
-.tab[data-on]::after {
-  content: '';
-  position: absolute;
-  top: 9px;
-  left: calc(50% + 14px);
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-}
 /* the one money action: its icon sits in a saffron circle */
 .send svg {
   box-sizing: content-box;
   width: 18px;
   height: 18px;
   padding: 5px;
-  margin-top: -4px;
+  /* takes the same 20px as the other icons, so every label shares one baseline */
+  margin: -4px 0;
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
