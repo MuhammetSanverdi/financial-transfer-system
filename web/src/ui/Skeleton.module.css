@@ -1,0 +1,74 @@
+.skeleton {
+  display: flex;
+  flex-direction: column;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 1px;
+  border-bottom: 1px solid var(--line);
+  background: var(--line);
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  background: var(--surface);
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 54px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.row:last-child {
+  border-bottom: 0;
+}
+.lead {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+/* a soft sweep; base.css turns animations off for reduced motion, which leaves it static */
+.bone {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--line) 0%, var(--line-strong) 50%, var(--line) 100%) 0 0 / 200% 100%;
+  animation: sweep 1.4s ease-in-out infinite;
+}
+.title {
+  width: 160px;
+  height: 12px;
+}
+.short {
+  width: 96px;
+}
+.figure {
+  width: 140px;
+  height: 22px;
+}
+.amount {
+  width: 84px;
+  height: 12px;
+}
+.line {
+  display: inline-block;
+  height: 18px;
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+@keyframes sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}

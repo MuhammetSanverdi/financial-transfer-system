@@ -23,6 +23,10 @@ describe('range', () => {
     expect(presetRange('gecen', new Date('2028-03-05T10:00:00Z'))).toEqual({ from: '2028-02-01', to: '2028-02-29' });
   });
 
+  it('presetRange_Last30Days_MatchesOverview', () => {
+    expect(presetRange('30', new Date('2026-12-01T10:00:00Z'))).toEqual({ from: '2026-11-02', to: '2026-12-01' });
+  });
+
   it('presetRange_Last90Days_IsInclusive', () => {
     expect(presetRange('90', new Date('2026-12-01T10:00:00Z'))).toEqual({ from: '2026-09-03', to: '2026-12-01' });
   });
@@ -34,6 +38,7 @@ describe('range', () => {
 
   it('defaultPeriod_FollowsRangeLength', () => {
     expect(defaultPeriod('ay', '', '')).toBe('Daily');
+    expect(defaultPeriod('30', '', '')).toBe('Daily');
     expect(defaultPeriod('90', '', '')).toBe('Weekly');
     expect(defaultPeriod('ozel', '2026-01-01', '2026-05-01')).toBe('Monthly');
     expect(defaultPeriod('ozel', '2026-01-01', '2026-04-30')).toBe('Daily');

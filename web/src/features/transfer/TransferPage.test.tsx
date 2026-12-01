@@ -286,9 +286,141 @@ describe('TransferPage', () => {
     expect(await screen.findByRole('combobox', { name: 'Gönderen hesap' })).toHaveTextContent('Dolar · •••• 0917');
     await user.type(screen.getByLabelText('Alıcı hesap numarası'), TARGET);
 
-    expect(await screen.findByText('M*** K*** · TL · pasif')).toBeInTheDocument();
+    const recipient = await screen.findByText('M*** K*** · TL hesabı');
+    expect(recipient.closest('p')).toHaveTextContent('pasif');
     expect(screen.getByText('Alıcı hesap pasif; transfer gerçekleşmeyebilir.')).toBeInTheDocument();
     expect(screen.getByText(/Para birimi farklı: alıcı TL, gönderen USD/)).toBeInTheDocument();
+  });
+
+  it('TransferPage_Success_ShowsReceiptWithRecipientAndNewBalance', async () => {
+    let sent = false;
+    fetchMock.mockImplementation(
+      routeFetch({
+        // The server's balance after the transfer is what the receipt shows.
+        'GET /api/accounts/me': () => json({ data: [{ ...tl, balance: sent ? 749.5 : 1000 }] }),
+        'GET /api/accounts/lookup': json({ data: found }),
+        'POST /api/transactions/transfers': () => {
+          sent = true;
+          return json({ data: result() }, 201);
+        },
+      }),
+    );
+    renderApp('/transfer');
+
+    const user = await fill();
+    await user.click(screen.getByRole('button', { name: 'Onayla ve gönder' }));
+
+    expect(await screen.findByRole('heading', { name: 'Transfer gönderildi' })).toBeInTheDocument();
+    const row = (label: string) => screen.getByText(label, { selector: 'dt' }).parentElement;
+    expect(row('Alıcı')).toHaveTextContent('M*** K*** · •••• 4247');
+    expect(row('Gönderen')).toHaveTextContent('Vadesiz TL · •••• 4821');
+    expect(row('Açıklama')).toHaveTextContent('Kira');
+    expect(row('Tarih')).toHaveTextContent('01.12.2026 12:00 TSİ');
+    await waitFor(() => expect(row('Yeni bakiye')).toHaveTextContent('749,50 ₺'));
+    expect(screen.getByText('FT20261201AAAA0001')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'İşlem numarasını kopyala' })).toBeInTheDocument();
+  });
+
+  it('TransferPage_Failed_ReceiptShowsReasonWithoutNewBalance', async () => {
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/accounts/me': json({ data: [tl] }),
+        'GET /api/accounts/lookup': json({ data: found }),
+        'POST /api/transactions/transfers': json(
+          { status: 422, code: 'businessRule', title: 'x', data: result({ status: 'Failed', failureReason: 'InsufficientFunds' }) },
+          422,
+        ),
+      }),
+    );
+    renderApp('/transfer');
+
+    const user = await fill('5.000');
+    await user.click(screen.getByRole('button', { name: 'Onayla ve gönder' }));
+
+    expect(await screen.findByRole('heading', { name: 'Transfer gerçekleşmedi' })).toBeInTheDocument();
+    expect(screen.getByText(/Gerçekleşmedi · yetersiz bakiye/)).toBeInTheDocument();
+    expect(screen.getByText('Alıcı', { selector: 'dt' }).parentElement).toHaveTextContent('M*** K*** · •••• 4247');
+    expect(screen.queryByText('Yeni bakiye')).not.toBeInTheDocument();
+    expect(screen.getByText('FT20261201AAAA0001')).toBeInTheDocument();
+  });
+
+  it('TransferPage_AmountAboveBalance_WarnsButStillConfirms', async () => {
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/accounts/me': json({ data: [tl] }),
+        'GET /api/accounts/lookup': json({ data: found }),
+      }),
+    );
+    renderApp('/transfer');
+
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Tutar'), '1.000,01');
+    expect(screen.getByText('Bakiyeniz bu tutar için yetersiz; işlem gerçekleşmeyebilir.')).toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Tutar'));
+    await user.type(screen.getByLabelText('Tutar'), '1.000');
+    expect(screen.queryByText('Bakiyeniz bu tutar için yetersiz; işlem gerçekleşmeyebilir.')).not.toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText('Tutar'));
+    await fill('5.000');
+    const dialog = screen.getByRole('alertdialog', { name: 'Transferi onaylayın' });
+    expect(dialog).toHaveTextContent('Bakiyeniz bu tutar için yetersiz; işlem gerçekleşmeyebilir.');
+    // A real minus sign, not a hyphen.
+    expect(within(dialog).getByText('İşlem sonrası bakiye').parentElement).toHaveTextContent('−4.000,00 ₺');
+    expect(within(dialog).getByRole('button', { name: 'Onayla ve gönder' })).toBeEnabled();
+  });
+
+  it('TransferPage_ReopenAfterSuccess_ShowsFreshForm', async () => {
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/accounts/me': json({ data: [tl] }),
+        'GET /api/accounts/lookup': json({ data: found }),
+        'POST /api/transactions/transfers': json({ data: result() }, 201),
+      }),
+    );
+    const router = renderApp('/transfer');
+
+    const user = await fill();
+    await user.click(screen.getByRole('button', { name: 'Onayla ve gönder' }));
+    expect(await screen.findByRole('heading', { name: 'Transfer gönderildi' })).toBeInTheDocument();
+
+    // The menu link to the same page.
+    await act(() => router.navigate('/transfer'));
+    expect(screen.queryByRole('heading', { name: 'Transfer gönderildi' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Tutar')).toHaveValue('');
+    expect(screen.getByLabelText('Alıcı hesap numarası')).toHaveValue('');
+
+    // The fresh form is a new intent with a new key.
+    await fill();
+    await user.click(screen.getByRole('button', { name: 'Onayla ve gönder' }));
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(keyOf(posts()[1])).not.toBe(keyOf(posts()[0]));
+  });
+
+  it('TransferPage_ReopenAfterUnknownOutcome_KeepsFormAndKey', async () => {
+    let attempt = 0;
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/accounts/me': json({ data: [tl] }),
+        'GET /api/accounts/lookup': json({ data: found }),
+        'POST /api/transactions/transfers': () => {
+          if (++attempt === 1) throw new TypeError('Failed to fetch');
+          return json({ data: result() }, 201);
+        },
+      }),
+    );
+    const router = renderApp('/transfer');
+
+    const user = await fill();
+    await user.click(screen.getByRole('button', { name: 'Onayla ve gönder' }));
+    await user.click(await screen.findByRole('button', { name: 'Vazgeç' }));
+
+    await act(() => router.navigate('/transfer'));
+    expect(screen.getByText('Son transferin sonucu bilinmiyor. Tekrar göndermeden önce geçmişi kontrol edin.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Tutar')).toHaveValue('250,50');
+    await user.click(screen.getByRole('button', { name: 'Devam et' }));
+    await user.click(screen.getByRole('button', { name: 'Onayla ve gönder' }));
+    expect(await screen.findByRole('heading', { name: 'Transfer gönderildi' })).toBeInTheDocument();
+    expect(keyOf(posts()[1])).toBe(keyOf(posts()[0]));
   });
 
   it('TransferPage_NoActiveAccount_ShowsEmptyState', async () => {

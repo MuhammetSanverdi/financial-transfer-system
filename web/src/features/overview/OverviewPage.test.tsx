@@ -66,6 +66,14 @@ describe('OverviewPage', () => {
     vi.unstubAllGlobals();
   });
 
+  it('OverviewPage_Loading_ShowsSkeleton', async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    renderApp('/');
+
+    expect(await screen.findByRole('status', { name: 'Yükleniyor' })).toBeInTheDocument();
+    expect(screen.queryByText('TL bakiye')).not.toBeInTheDocument();
+  });
+
   it('OverviewPage_SumsBalancesPerCurrency', async () => {
     fetchMock.mockImplementation(
       routeFetch({
@@ -86,6 +94,8 @@ describe('OverviewPage', () => {
     expect(statFor('TL bakiye')).toHaveTextContent('0,30 ₺');
     expect(statFor('TL bakiye')).toHaveTextContent('2 hesap');
     expect(statFor('USD bakiye')).toHaveTextContent('50,00 USD');
+    // The subtitle names the same window as the flow tiles.
+    expect(screen.getByText('Son 30 gün · 3 hesap')).toBeInTheDocument();
     // TRY is the big figure; USD is its own line, never added to it.
     expect(await screen.findByText('+6.420,00')).toBeInTheDocument();
     expect(statFor('Son 30 gün giren')).toHaveTextContent('+6.420,00 ₺+120,00 USD');

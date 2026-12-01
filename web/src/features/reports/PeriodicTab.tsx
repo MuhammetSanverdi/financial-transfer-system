@@ -30,7 +30,7 @@ export function PeriodicTab({ range, scope, period, onPeriod }: Props) {
   const report = usePeriodicReport(period, range, scope);
 
   let body;
-  if (report.isPending) body = <Panel><Loading /></Panel>;
+  if (report.isPending) body = <Panel padded={false}><Loading tiles={3} rows={4} /></Panel>;
   else if (report.isError) body = <Panel><LoadError error={report.error} onRetry={() => report.refetch()} title="Rapor yüklenemedi." /></Panel>;
   else if (report.data.length === 0) body = <Panel><EmptyState title="Bu aralıkta hareket yok." description="Başka bir tarih aralığı deneyin." /></Panel>;
   else {
@@ -70,7 +70,8 @@ function CurrencyReport({ period, currency, items }: { period: ReportPeriod; cur
 
   return (
     <Panel title={`${currencyNames[currency]} dönemsel akış`} padded={false}>
-      <div className={styles.bars} style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 1fr))` }} aria-hidden="true">
+      {/* Columns are capped, so one period is one slim bar on the left, not a full-width block. */}
+      <div className={styles.bars} style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0, 40px))` }} aria-hidden="true">
         {rows.map((r, i) => {
           const abs = Math.abs(r.netCents);
           const clipped = abs > scale;
@@ -95,6 +96,14 @@ function CurrencyReport({ period, currency, items }: { period: ReportPeriod; cur
           );
         })}
       </div>
+      <p className={styles.legend} aria-hidden="true">
+        <span className={styles.legendItem}>
+          <span className={styles.swatch} data-sign="pos" /> Net giriş
+        </span>
+        <span className={styles.legendItem}>
+          <span className={styles.swatch} data-sign="neg" /> Net çıkış
+        </span>
+      </p>
       {rows.some((r) => Math.abs(r.netCents) > scale) ? (
         <p className={styles.note}>▲ ▼ ölçek dışı: bu dönemlerin net akışı çubuğa sığmayacak kadar büyük.</p>
       ) : null}

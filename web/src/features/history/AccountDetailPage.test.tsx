@@ -62,6 +62,10 @@ describe('AccountDetailPage', () => {
     renderApp('/hesaplar/a1');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Vadesiz TL' })).toBeInTheDocument();
+    // A way back to the list, and the breadcrumb names the account.
+    expect(screen.getByRole('link', { name: '← Hesaplarım' })).toHaveAttribute('href', '/hesaplar');
+    // The top bar is the first header; panels have their own.
+    expect(screen.getAllByRole('banner')[0]).toHaveTextContent('Bireysel/Hesaplarım/Vadesiz TL');
     // The owner sees the full number here.
     expect(screen.getByText('1000 2000 3000 4821')).toBeInTheDocument();
     expect(screen.getByText('23.030,96')).toHaveAttribute('data-tone', 'ink');
@@ -70,7 +74,8 @@ describe('AccountDetailPage', () => {
     const out = await screen.findByRole('link', { name: 'Giden transfer' });
     expect(out).toHaveAttribute('href', '/islemler/TX-0001');
     expect(out.closest('tr')).toHaveTextContent('•••• 5555 · Kira');
-    expect(out.closest('tr')).toHaveTextContent('Tamamlandı');
+    // A completed row stays quiet: no status text.
+    expect(out.closest('tr')).not.toHaveTextContent('Tamamlandı');
     expect(out.closest('tr')).toHaveTextContent('−12,34 ₺');
     expect(out.closest('tr')).toHaveTextContent('87,76 ₺');
     expect(screen.getByRole('link', { name: 'Gelen transfer' }).closest('tr')).toHaveTextContent('+40,00 ₺');

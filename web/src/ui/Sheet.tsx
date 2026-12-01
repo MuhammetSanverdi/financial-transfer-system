@@ -19,6 +19,8 @@ type Props = {
   titleId?: string;
   // What takes focus on open; the close button when it returns nothing.
   initialFocus?: () => HTMLElement | null | undefined;
+  // Accessible name of the close icon, when content has its own "Kapat".
+  closeLabel?: string;
   className?: string;
   children: ReactNode;
 };
@@ -33,6 +35,7 @@ export function Sheet({
   busy = false,
   titleId: titleIdProp,
   initialFocus,
+  closeLabel = 'Kapat',
   className,
   children,
 }: Props) {
@@ -55,6 +58,9 @@ export function Sheet({
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      // A sheet opened on top of this one (a date picker in the filter sheet) closes first.
+      const owner = e.target instanceof Element ? e.target.closest('[role="dialog"]') : null;
+      if (owner && owner !== sheetRef.current) return;
       if (e.key === 'Escape' && !e.defaultPrevented) {
         e.preventDefault();
         requestClose();
@@ -90,7 +96,7 @@ export function Sheet({
             </span>
             {subtitle ? <span className={styles.sub}>{subtitle}</span> : null}
           </h2>
-          <button ref={closeRef} type="button" className={styles.close} aria-label="Kapat" disabled={busy} onClick={onClose}>
+          <button ref={closeRef} type="button" className={styles.close} aria-label={closeLabel} disabled={busy} onClick={onClose}>
             <IconClose />
           </button>
         </div>

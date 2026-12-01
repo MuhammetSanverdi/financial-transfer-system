@@ -62,9 +62,6 @@
   color: var(--muted);
   font-size: 12px;
 }
-.status {
-  white-space: nowrap;
-}
 .amount {
   font-size: 15px;
   font-weight: 600;

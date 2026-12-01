@@ -27,3 +27,18 @@
 .clear:hover {
   text-decoration: underline;
 }
+.phoneBar {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.sheetActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+.sheetActions > :last-child {
+  margin-left: auto;
+}

@@ -4,6 +4,7 @@ import { formatDateTime, formatDay, formatMonthYear, lastDays, toBusinessDate } 
 describe('dates', () => {
   it('formatDateTime_Utc_ShowsIstanbulTime', () => {
     expect(formatDateTime('2026-11-29T21:30:00Z')).toBe('30.11.2026 00:30');
+    expect(formatDateTime('2026-11-29T21:30:00Z', { zone: true })).toBe('30.11.2026 00:30 TSİ');
   });
 
   it('formatDay_Utc_ShowsIstanbulDay', () => {

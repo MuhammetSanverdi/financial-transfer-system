@@ -5,14 +5,6 @@
   justify-content: space-between;
   gap: 16px;
 }
-.back {
-  color: var(--accent);
-  font-size: 13px;
-  text-decoration: none;
-}
-.back:hover {
-  text-decoration: underline;
-}
 .search {
   padding: 14px 18px;
   border-bottom: 1px solid var(--line);
@@ -89,4 +81,40 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* customer list: the name link's ::after covers the row */
+.linkRow {
+  position: relative;
+}
+.linkRow .name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.linkRow:has(.name:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.linkRow .name:focus-visible {
+  outline: none;
+}
+.phoneOnly {
+  display: none;
+}
+@media (max-width: 639px) {
+  .phoneOnly {
+    display: inline;
+  }
+  .table td.wrap {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  /* the status action is a full-width button under the account */
+  .table tr td.action {
+    padding-top: 8px;
+  }
+  .action > button {
+    width: 100%;
+  }
 }

@@ -32,16 +32,51 @@
   color: var(--ink);
   font-size: 13px;
 }
-.lookup,
+.searching,
 .warn {
   margin: 0;
   font-size: 12px;
 }
-.lookup {
+.searching {
   color: var(--muted);
 }
 .warn {
   color: var(--danger);
+}
+/* the looked-up recipient: what the user checks before paying */
+.recipient {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface2);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.recipientIcon {
+  display: inline-flex;
+  color: var(--ink);
+}
+.recipientStatus {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.danger,
+.danger > span {
+  color: var(--danger);
+}
+.confirmWarn {
+  margin: 14px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.5;
 }
 .formError {
   margin: 0;
@@ -112,6 +147,12 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 10px;
+}
+.receipt {
+  align-self: stretch;
+}
+.receipt .summary {
+  margin: 0;
 }
 .resultHeading {
   display: flex;

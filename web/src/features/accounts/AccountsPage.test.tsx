@@ -6,6 +6,14 @@ import { account, routeFetch } from '../../test/api';
 import { json, renderApp, signIn } from '../../test/auth';
 
 describe('AccountsPage', () => {
+  it('AccountsPage_Loading_ShowsSkeletonNotSpinner', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
+    renderApp('/hesaplar');
+
+    const status = await screen.findByRole('status', { name: 'Yükleniyor' });
+    expect(status.className).toMatch(/skeleton/);
+  });
+
   beforeEach(() => signIn('Customer'));
   afterEach(() => {
     session.clear();
@@ -29,7 +37,9 @@ describe('AccountsPage', () => {
     const link = await screen.findByRole('link', { name: 'Vadesiz TL' });
     expect(link).toHaveAttribute('href', '/hesaplar/a1');
     const row = link.closest('tr')!;
-    expect(row).toHaveTextContent('•••• 4821');
+    // Currency in the subline instead of its own column.
+    expect(row).toHaveTextContent('TL ·•••• 4821');
+    expect(screen.queryByRole('columnheader', { name: 'Para birimi' })).not.toBeInTheDocument();
     expect(row).not.toHaveTextContent('1000200030004821');
     expect(row).toHaveTextContent('23.030,96 ₺');
     expect(row).toHaveTextContent('Aktif');

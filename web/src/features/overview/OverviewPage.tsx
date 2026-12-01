@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { useMyAccounts, useRecentTransactions, useSummaryReport, type Account } from '../../api/queries';
-import { formatMonthYear, lastDays } from '../../lib/dates';
+import { lastDays } from '../../lib/dates';
 import { currencyNames, type Currency } from '../../lib/labels';
 import { formatSigned, fromCents, toCents } from '../../lib/money';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
-import { Spinner } from '../../ui/Spinner';
+import { IconRight } from '../../ui/icons';
+import { SkeletonLine } from '../../ui/Skeleton';
 import { AccountNumber } from '../accounts/AccountNumber';
 import { OpenAccountDialog } from '../accounts/OpenAccountDialog';
 import { RecentTable } from '../history/HistoryTable';
@@ -48,7 +49,7 @@ export function OverviewPage() {
   const openDialog = () => setDialogOpen(true);
 
   let body;
-  if (accounts.isPending) body = <Loading />;
+  if (accounts.isPending) body = <Loading tiles={3} rows={3} />;
   else if (accounts.isError) body = <LoadError error={accounts.error} onRetry={() => accounts.refetch()} />;
   else if (!hasAccounts) body = <NoAccounts onOpen={openDialog} />;
 
@@ -59,7 +60,7 @@ export function OverviewPage() {
           <h1 className={page.title}>Özet</h1>
           {accounts.isSuccess ? (
             <p className={`${page.sub} num`}>
-              {formatMonthYear(now)} · {list.length} hesap
+              Son 30 gün · {list.length} hesap
             </p>
           ) : null}
         </div>
@@ -72,7 +73,7 @@ export function OverviewPage() {
           </div>
         ) : null}
       </div>
-      {body ? <Panel>{body}</Panel> : <Filled accounts={list} now={now} />}
+      {body ? <Panel padded={!accounts.isPending}>{body}</Panel> : <Filled accounts={list} now={now} />}
       <OpenAccountDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
       <TransferModal send={send} returnFocus={sendRef} />
     </div>
@@ -91,14 +92,18 @@ function Filled({ accounts, now }: { accounts: Account[]; now: Date }) {
             {accounts.map((a) => (
               <li key={a.id} className={styles.account}>
                 <div className={styles.accountText}>
-                  <Link to={`/hesaplar/${a.id}`} className={styles.strong}>
+                  {/* Stretched over the row by CSS: the whole row opens the account. */}
+                  <Link to={`/hesaplar/${a.id}`} className={`${styles.strong} ${styles.rowLink}`}>
                     {a.name}
                   </Link>
-                  <div>
+                  <div className={styles.accountNumber}>
                     <AccountNumber accountNumber={a.accountNumber} accountName={a.name} />
                   </div>
                 </div>
                 <Money amount={a.balance} currency={a.currency} className={styles.amount} />
+                <span className={styles.chevron} aria-hidden="true">
+                  <IconRight size={16} />
+                </span>
               </li>
             ))}
           </ul>
@@ -120,7 +125,7 @@ function Stats({ accounts, mainCurrency, now }: StatsProps) {
   function flowStat(label: string, pick: 'totalIn' | 'totalOut') {
     const direction = pick === 'totalIn' ? 'Credit' : 'Debit';
     let value;
-    if (summary.isPending) value = <Spinner size={18} />;
+    if (summary.isPending) value = <SkeletonLine width={140} />;
     else if (summary.isError)
       value = (
         <>
@@ -176,7 +181,7 @@ function RecentTransactions({ account }: { account: Account }) {
   const items = history.data?.items ?? [];
 
   let body;
-  if (history.isPending) body = <Loading />;
+  if (history.isPending) body = <Loading rows={5} />;
   else if (history.isError)
     body = <LoadError title="İşlemler yüklenemedi." error={history.error} onRetry={() => history.refetch()} />;
   else if (items.length === 0) body = <EmptyState title="Henüz işlem yok." description={`${account.name} hesabında hareket yok.`} />;

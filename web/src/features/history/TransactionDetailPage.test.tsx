@@ -2,6 +2,11 @@ import { screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../../api/session';
 import { routeFetch } from '../../test/api';
+import { createMemoryRouter } from 'react-router';
+import { render } from '@testing-library/react';
+import { account } from '../../test/api';
+import { Providers } from '../../app/Providers';
+import { AppRouter, routes } from '../../app/router';
 import { json, renderApp, signIn } from '../../test/auth';
 
 const detail = {
@@ -42,7 +47,13 @@ describe('TransactionDetailPage', () => {
     );
     renderApp('/islemler/FT20261130C8EGJ3E187');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Transfer' })).toBeInTheDocument();
+    // The customer's side: an outgoing transfer, signed like the list.
+    expect(await screen.findByRole('heading', { level: 1, name: 'Giden transfer' })).toBeInTheDocument();
+    expect(screen.getByText('Tamamlandı').parentElement).toHaveTextContent('−25,50 ₺');
+    expect(screen.getByText('Tarih', { selector: 'dt' }).parentElement).toHaveTextContent('30.11.2026 20:53 TSİ');
+    // Same minute: no separate completion row, and no "Tür" row repeating the title.
+    expect(screen.queryByText('Tamamlanma')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tür', { selector: 'dt' })).not.toBeInTheDocument();
     expect(screen.getByText('FT20261130C8EGJ3E187')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'İşlem numarasını kopyala' })).toBeInTheDocument();
     expect(screen.getByText('Gönderen hesap').parentElement).toHaveTextContent('•••• 4821');
@@ -68,6 +79,78 @@ describe('TransactionDetailPage', () => {
 
     expect(await screen.findByText('Gerçekleşmedi · yetersiz bakiye', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('Hesap hareketi yok.')).toBeInTheDocument();
+  });
+
+  it('TransactionDetailPage_Incoming_TitleAndPlusSign', async () => {
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/transactions/FT2': json({
+          data: {
+            ...detail,
+            transactionNumber: 'FT2',
+            completedAt: '2026-11-30T18:10:00Z',
+            ledgerEntries: [{ ...detail.ledgerEntries[0], accountNumber: '9606057903695905', direction: 'Credit' }],
+          },
+        }),
+      }),
+    );
+    renderApp('/islemler/FT2');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Gelen transfer' })).toBeInTheDocument();
+    expect(screen.getByText('Tamamlandı').parentElement).toHaveTextContent('+25,50 ₺');
+    expect(screen.getByText('Tamamlanma').parentElement).toHaveTextContent('30.11.2026 21:10 TSİ');
+  });
+
+  it('TransactionDetailPage_Admin_UnsignedTypeTitle', async () => {
+    session.clear();
+    signIn('Admin');
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/transactions/FT3': json({
+          data: {
+            ...detail,
+            transactionNumber: 'FT3',
+            ledgerEntries: [
+              detail.ledgerEntries[0],
+              { ...detail.ledgerEntries[0], accountNumber: '9606057903695905', direction: 'Credit' },
+            ],
+          },
+        }),
+      }),
+    );
+    renderApp('/islemler/FT3');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Transfer' })).toBeInTheDocument();
+    expect(screen.getByText('Tamamlandı').parentElement).toHaveTextContent(/^25,50 ₺/);
+    expect(screen.getByRole('link', { name: '← İşlemler' })).toHaveAttribute('href', '/yonetim/islemler');
+  });
+
+  it('TransactionDetailPage_BackLink_ReturnsToListWithFilters', async () => {
+    fetchMock.mockImplementation(
+      routeFetch({ 'GET /api/transactions/FT20261130C8EGJ3E187': json({ data: detail }) }),
+    );
+    const router = createMemoryRouter(routes, {
+      initialEntries: [{ pathname: '/islemler/FT20261130C8EGJ3E187', state: { from: '/hesaplar/a1?type=Transfer' } }],
+    });
+    render(
+      <Providers>
+        <AppRouter router={router} />
+      </Providers>,
+    );
+
+    expect(await screen.findByRole('link', { name: '← Hareketler' })).toHaveAttribute('href', '/hesaplar/a1?type=Transfer');
+  });
+
+  it('TransactionDetailPage_OpenedDirectly_BacksToOwnAccount', async () => {
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/transactions/FT20261130C8EGJ3E187': json({ data: detail }),
+        'GET /api/accounts/me': json({ data: [account({ id: 'a1' })] }),
+      }),
+    );
+    renderApp('/islemler/FT20261130C8EGJ3E187');
+
+    expect(await screen.findByRole('link', { name: '← Hareketler' })).toHaveAttribute('href', '/hesaplar/a1');
   });
 
   it('TransactionDetailPage_Foreign404_ShowsNotFound', async () => {

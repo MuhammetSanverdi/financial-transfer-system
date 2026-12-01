@@ -62,7 +62,9 @@ describe('CashDialog', () => {
     await user.click(within(dialog).getByRole('button', { name: mode }));
     await user.click(within(dialog).getByRole('combobox', { name: 'Müşteri' }));
     await user.click(await screen.findByRole('option', { name: /Mehmet Kaya/ }));
-    await user.click(await within(dialog).findByRole('combobox', { name: 'Hesap' }));
+    const accountBox = within(dialog).getByRole('combobox', { name: 'Hesap' });
+    await waitFor(() => expect(accountBox).toBeEnabled());
+    await user.click(accountBox);
     // Only the active account is offered.
     expect(screen.queryByRole('option', { name: /Eski hesap/ })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('option', { name: /Vadesiz TL/ }));
@@ -70,6 +72,20 @@ describe('CashDialog', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Devam et' }));
     return user;
   }
+
+  it('CashDialog_Opens_AsksForCustomerAndShowsAccountStepDisabled', async () => {
+    const user = userEvent.setup();
+    renderApp('/yonetim/islemler');
+    await user.click(await screen.findByRole('button', { name: 'Para yatır / çek' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Para yatır / çek' });
+
+    expect(within(dialog).getByRole('combobox', { name: 'Müşteri' })).toHaveTextContent('Müşteri seçin');
+    expect(dialog).not.toHaveTextContent('Tüm sistem');
+    const accountBox = within(dialog).getByRole('combobox', { name: 'Hesap' });
+    expect(accountBox).toBeDisabled();
+    expect(accountBox).toHaveTextContent('Önce müşteri seçin');
+    expect(within(dialog).getByLabelText('Tutar')).not.toHaveAttribute('placeholder');
+  });
 
   it('CashDialog_Withdraw422_ShowsInsufficientFunds', async () => {
     const user = await fillForm('Para çek', '500');

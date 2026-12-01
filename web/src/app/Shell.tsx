@@ -1,7 +1,8 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { apiFetch } from '../api/client';
+import { queryKeys, type Account } from '../api/queries';
 import { session } from '../api/session';
 import { Button } from '../ui/Button';
 import { menuFor, pageTitle, passwordItem, type Menu, type MenuItem } from './menu';
@@ -59,6 +60,9 @@ export function Shell() {
   const [leaving, setLeaving] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const lastPath = useRef(location.pathname);
+  // The account page's name for the breadcrumb, read from the page's own query (never fetched here).
+  const accountId = matchPath('/hesaplar/:id', location.pathname)?.params.id;
+  const crumbAccount = useQuery<Account>({ queryKey: queryKeys.account(accountId ?? ''), queryFn: skipToken });
 
   // After client-side navigation move focus to the new page (its h1, else main); not on first render.
   useEffect(() => {
@@ -92,6 +96,8 @@ export function Shell() {
 
   const menu = menuFor(user.role);
   const title = pageTitle(menu, location.pathname);
+  // On a phone only the last part shows.
+  const crumbs = [menu.section, title, accountId ? crumbAccount.data?.name : null].filter((c): c is string => Boolean(c));
   // A pending password change hides the menu: no other page is reachable yet.
   const restricted = mustChangePassword;
   const userName = user.fullName ?? user.email;
@@ -109,15 +115,16 @@ export function Shell() {
       <div className={styles.column}>
         <header className={`${styles.topbar} ${styles.glass}`}>
           <div className={styles.crumb}>
-            <span className={styles.crumbSection}>{menu.section}</span>
-            {title ? (
-              <>
-                <span className={styles.crumbSep} aria-hidden="true">
-                  /
-                </span>
-                <span className={styles.crumbCurrent}>{title}</span>
-              </>
-            ) : null}
+            {crumbs.map((c, i) => (
+              <Fragment key={i}>
+                {i > 0 ? (
+                  <span className={styles.crumbSep} aria-hidden="true">
+                    /
+                  </span>
+                ) : null}
+                <span className={i > 0 && i === crumbs.length - 1 ? styles.crumbCurrent : styles.crumbSection}>{c}</span>
+              </Fragment>
+            ))}
           </div>
           {/* On a phone Çıkış lives in the "Menü" sheet, unless there is no tab bar. */}
           <div className={restricted ? styles.user : `${styles.user} ${styles.desktopOnly}`}>

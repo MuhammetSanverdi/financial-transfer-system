@@ -69,6 +69,8 @@ export function CashDialog({ open, onClose }: Props) {
   });
 
   const active = (accounts.data ?? []).filter((a) => a.status === 'Active');
+  let accountPlaceholder = 'Önce müşteri seçin';
+  if (scope.customer) accountPlaceholder = accounts.isPending ? 'Hesaplar yükleniyor…' : active.length === 0 ? 'Aktif hesap yok' : 'Hesap seçin';
   const account = active.find((a) => a.id === scope.accountId);
 
   function edited(field?: keyof Errors) {
@@ -134,36 +136,31 @@ export function CashDialog({ open, onClose }: Props) {
             scope={scope}
             requireAccount={false}
             showAccount={false}
+            customerPlaceholder="Müşteri seçin"
             onChange={(s) => {
               setScope(s);
               edited('account');
             }}
           />
-          {scope.customer ? (
-            accounts.isPending ? (
-              <p className={styles.muted}>Hesaplar yükleniyor…</p>
-            ) : accounts.isError ? (
-              <p role="alert" className={styles.formError}>
-                Hesaplar yüklenemedi.
-              </p>
-            ) : (
-              <Select
-                label="Hesap"
-                value={scope.accountId}
-                options={sourceOptions(active)}
-                placeholder={active.length === 0 ? 'Aktif hesap yok' : 'Hesap seçin'}
-                onChange={(id) => {
-                  setScope({ ...scope, accountId: id });
-                  edited('account');
-                }}
-                error={errors.account}
-              />
-            )
-          ) : errors.account ? (
+          {/* Always shown so the steps are visible; usable once a customer is picked. */}
+          {scope.customer && accounts.isError ? (
             <p role="alert" className={styles.formError}>
-              Önce müşteri seçin.
+              Hesaplar yüklenemedi.
             </p>
-          ) : null}
+          ) : (
+            <Select
+              label="Hesap"
+              value={scope.accountId}
+              options={sourceOptions(active)}
+              placeholder={accountPlaceholder}
+              disabled={!scope.customer || accounts.isPending || active.length === 0}
+              onChange={(id) => {
+                setScope({ ...scope, accountId: id });
+                edited('account');
+              }}
+              error={scope.customer ? errors.account : errors.account && 'Önce müşteri seçin.'}
+            />
+          )}
           <Field
             label="Tutar"
             value={amountText}
@@ -174,7 +171,6 @@ export function CashDialog({ open, onClose }: Props) {
             error={errors.amount}
             inputMode="decimal"
             autoComplete="off"
-            placeholder="0,00"
             suffix={account ? currencyLabels[account.currency] : undefined}
           />
           <Field

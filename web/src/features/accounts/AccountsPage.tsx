@@ -4,6 +4,7 @@ import { useMyAccounts } from '../../api/queries';
 import { accountStatusLabels, currencyNames } from '../../lib/labels';
 import { Button } from '../../ui/Button';
 import { Money } from '../../ui/Money';
+import { IconRight } from '../../ui/icons';
 import { Panel } from '../../ui/Panel';
 import { LoadError, Loading, NoAccounts } from './states';
 import { AccountNumber } from './AccountNumber';
@@ -19,7 +20,7 @@ export function AccountsPage() {
   const openDialog = () => setDialogOpen(true);
 
   let body;
-  if (accounts.isPending) body = <Loading />;
+  if (accounts.isPending) body = <Loading rows={3} />;
   else if (accounts.isError) body = <LoadError error={accounts.error} onRetry={() => accounts.refetch()} />;
   else if (list.length === 0) body = <NoAccounts onOpen={openDialog} />;
   else
@@ -29,28 +30,32 @@ export function AccountsPage() {
           <thead>
             <tr>
               <th scope="col">Hesap</th>
-              <th scope="col">Para birimi</th>
               <th scope="col">Durum</th>
               <th scope="col" className={styles.right}>
                 Bakiye
               </th>
+              <td className={styles.chevron} aria-hidden="true" />
             </tr>
           </thead>
           <tbody>
             {list.map((a) => (
-              <tr key={a.id} className={stack.row}>
-                <td className={stack.lead}>
+              <tr key={a.id} className={`${styles.row} ${stack.row}`}>
+                <td className={`${stack.lead} ${stack.tall}`}>
+                  {/* Stretched over the row by CSS: the whole row opens the account. */}
                   <Link to={`/hesaplar/${a.id}`} className={styles.name}>
                     {a.name}
                   </Link>
-                  <div>
+                  <div className={styles.subline}>
+                    <span>{currencyNames[a.currency]} ·</span>
                     <AccountNumber accountNumber={a.accountNumber} accountName={a.name} />
                   </div>
                 </td>
-                <td className={`${styles.muted} ${stack.sub}`}>{currencyNames[a.currency]}</td>
                 <td className={`${styles.muted} ${stack.subEnd}`}>{accountStatusLabels[a.status]}</td>
                 <td className={`${styles.right} ${stack.end}`}>
                   <Money amount={a.balance} currency={a.currency} className={styles.balance} />
+                </td>
+                <td className={styles.chevron} aria-hidden="true">
+                  <IconRight size={16} />
                 </td>
               </tr>
             ))}

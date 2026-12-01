@@ -9,9 +9,11 @@ export function formatDay(iso: string): string {
   return dayFormat.format(new Date(iso));
 }
 
-export function formatDateTime(iso: string): string {
+// Times are always Istanbul time; `zone` appends "TSİ" where a screen states it once.
+export function formatDateTime(iso: string, { zone = false }: { zone?: boolean } = {}): string {
   const date = new Date(iso);
-  return `${dayFormat.format(date)} ${timeFormat.format(date)}`;
+  const text = `${dayFormat.format(date)} ${timeFormat.format(date)}`;
+  return zone ? `${text} TSİ` : text;
 }
 
 // yyyy-MM-dd of the Istanbul calendar day, as the API expects for business dates.

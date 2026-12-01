@@ -5,6 +5,7 @@ import { CopyButton } from '../../ui/CopyButton';
 import { IconOk, IconWarn } from '../../ui/icons';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
+import { SummaryList, type SummaryRow } from './ConfirmTransferDialog';
 import styles from './Transfer.module.css';
 
 type Props = {
@@ -23,8 +24,11 @@ type Props = {
   onNew?: () => void;
   newLabel?: string;
   onClose?: () => void;
+  // Receipt rows under the amount: parties, new balance, time.
+  rows?: SummaryRow[];
   // Inside the transfer modal: no panel and no own heading, the modal's title says it.
   bare?: boolean;
+  className?: string;
   children?: ReactNode;
 };
 
@@ -42,7 +46,9 @@ export function TransferResult({
   onNew,
   newLabel,
   onClose,
+  rows,
   bare = false,
+  className,
   children,
 }: Props) {
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -64,6 +70,11 @@ export function TransferResult({
         <p className={styles.reason}>
           <span aria-hidden="true">✕ </span>Gerçekleşmedi · {reason}
         </p>
+      ) : null}
+      {rows && rows.length > 0 ? (
+        <div className={styles.receipt}>
+          <SummaryList rows={rows} />
+        </div>
       ) : null}
       {transactionNumber ? (
         <p className={styles.number}>
@@ -90,5 +101,5 @@ export function TransferResult({
       </div>
     </div>
   );
-  return bare ? body : <Panel>{body}</Panel>;
+  return bare ? body : <Panel className={className}>{body}</Panel>;
 }

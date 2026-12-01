@@ -69,6 +69,14 @@ describe('BatchTransferPage', () => {
     expect(posts()).toHaveLength(0);
   });
 
+  it('BatchTransferPage_SeveralAccounts_PreselectsFirstSource', async () => {
+    const usd = account({ id: 'a2', name: 'Dolar', currency: 'USD', accountNumber: B });
+    fetchMock.mockImplementation(routeFetch({ 'GET /api/accounts/me': json({ data: [tl, usd] }) }));
+    renderApp('/toplu-transfer');
+
+    expect(await screen.findByRole('combobox', { name: 'Gönderen hesap' })).toHaveTextContent('Vadesiz TL · •••• 4821');
+  });
+
   it('BatchTransferPage_TotalIsSumInCents', async () => {
     fetchMock.mockImplementation(routeFetch({ 'GET /api/accounts/me': json({ data: [tl] }) }));
     renderApp('/toplu-transfer');

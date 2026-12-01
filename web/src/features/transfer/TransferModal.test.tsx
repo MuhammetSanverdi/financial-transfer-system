@@ -89,8 +89,9 @@ describe('TransferModal', () => {
     expect(within(dialog).getByRole('link', { name: 'Geçmişte gör' })).toHaveAttribute('href', '/islemler/FT20261201AAAA0001');
     await waitFor(() => expect(accountReads()).toBe(reads + 1));
 
-    // The result's own "Kapat", after the frame's close button.
-    const [, close] = within(dialog).getAllByRole('button', { name: 'Kapat' });
+    // The frame's icon has its own name, so the result's "Kapat" is the only one.
+    expect(within(dialog).getByRole('button', { name: 'Pencereyi kapat' })).toBeInTheDocument();
+    const close = within(dialog).getByRole('button', { name: 'Kapat' });
     await user.click(close);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Para gönder' })).toHaveFocus();
@@ -125,7 +126,7 @@ describe('TransferModal', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Onayla ve gönder' }));
 
     expect(dialog).toHaveAttribute('aria-busy', 'true');
-    expect(within(dialog).getByRole('button', { name: 'Kapat' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Pencereyi kapat' })).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Vazgeç' })).toBeDisabled();
     await user.keyboard('{Escape}');
     expect(screen.getByRole('dialog', { name: 'Transferi onaylayın' })).toBeInTheDocument();

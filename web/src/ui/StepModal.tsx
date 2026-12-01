@@ -20,6 +20,9 @@ type Props = {
   children: ReactNode;
 };
 
+// Steps have their own "Kapat" button; the icon gets a distinct name.
+const CLOSE_LABEL = 'Pencereyi kapat';
+
 /** Multi-step modal: a centered dialog, a bottom sheet under 640px. Mount it only while open. */
 export function StepModal(props: Props) {
   const phone = usePhone();
@@ -28,7 +31,7 @@ export function StepModal(props: Props) {
   if (asSheet) {
     const { children, ...rest } = props;
     return (
-      <Sheet {...rest} className={styles.sheet}>
+      <Sheet {...rest} closeLabel={CLOSE_LABEL} className={styles.sheet}>
         {children}
       </Sheet>
     );
@@ -84,7 +87,7 @@ function CenteredModal({ title, titleId, onClose, returnFocus, busy = false, ini
           <h2 id={titleId} tabIndex={-1} className={styles.title}>
             {title}
           </h2>
-          <button ref={closeRef} type="button" className={styles.close} aria-label="Kapat" disabled={busy} onClick={onClose}>
+          <button ref={closeRef} type="button" className={styles.close} aria-label={CLOSE_LABEL} disabled={busy} onClick={onClose}>
             <IconClose />
           </button>
         </div>

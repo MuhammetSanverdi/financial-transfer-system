@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { apiDownload } from '../../api/client';
 import { ApiError, errorText } from '../../api/errors';
 import { useAccount, useAccountHistory, type Account } from '../../api/queries';
@@ -35,14 +35,26 @@ export function AccountDetailPage() {
   // A foreign or unknown account is a 404 from the API; it looks the same as a missing page.
   if (account.error instanceof ApiError && account.error.status === 404) return <NotFound />;
 
+  // Customers come from their account list; an admin from the owner's customer page.
+  const back =
+    role === 'Admin'
+      ? account.data && { to: `/yonetim/musteriler/${account.data.customerId}`, label: 'Müşteri' }
+      : { to: '/hesaplar', label: 'Hesaplarım' };
+  const backLink = back ? (
+    <Link to={back.to} className={page.back}>
+      ← {back.label}
+    </Link>
+  ) : null;
+
   if (!account.data) {
     return (
       <div className={page.page}>
         <div className={page.head}>
+          {backLink}
           <h1 className={page.title}>Hesap detayı</h1>
         </div>
-        <Panel>
-          {account.isError ? <LoadError error={account.error} onRetry={() => account.refetch()} /> : <Loading />}
+        <Panel padded={account.isError}>
+          {account.isError ? <LoadError error={account.error} onRetry={() => account.refetch()} /> : <Loading tiles={2} rows={5} />}
         </Panel>
       </div>
     );
@@ -53,6 +65,7 @@ export function AccountDetailPage() {
     <div className={page.page}>
       <div className={`${page.head} ${styles.head}`}>
         <div>
+          {backLink}
           <h1 className={page.title}>{a.name}</h1>
           <p className={page.sub}>
             {currencyNames[a.currency]} hesabı · {accountStatusLabels[a.status]}

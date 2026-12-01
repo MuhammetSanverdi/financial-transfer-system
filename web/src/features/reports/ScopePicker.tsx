@@ -17,6 +17,8 @@ type Props = {
   requireAccount: boolean;
   // Admin only: false stops at the customer (no account select).
   showAccount?: boolean;
+  // Admin only: the empty customer choice; "Tüm sistem" for reports, a prompt where one customer is required.
+  customerPlaceholder?: string;
 };
 
 const ALL = '';
@@ -57,7 +59,7 @@ function CustomerPicker({ scope, onChange, requireAccount }: Props) {
   );
 }
 
-function AdminPicker({ scope, onChange, requireAccount, showAccount = true }: Props) {
+function AdminPicker({ scope, onChange, requireAccount, showAccount = true, customerPlaceholder = 'Tüm sistem' }: Props) {
   const [search, setSearch] = useState('');
   const customers = useCustomerSearch(useDebounced(search.trim(), 300));
   const accounts = useCustomerAccounts(scope.customer?.id ?? '');
@@ -78,7 +80,7 @@ function AdminPicker({ scope, onChange, requireAccount, showAccount = true }: Pr
         label="Müşteri"
         value={selected?.id ?? ''}
         options={options}
-        placeholder={customers.isError ? 'Müşteriler yüklenemedi' : 'Tüm sistem'}
+        placeholder={customers.isError ? 'Müşteriler yüklenemedi' : customerPlaceholder}
         onChange={pickCustomer}
       />
       {selected && showAccount ? (

@@ -170,10 +170,13 @@
 /* net flow per period, one grid column each: soft green up for a surplus, grey down for a deficit, around a zero line */
 .bars {
   display: grid;
+  justify-content: start;
   gap: 2px;
   height: 130px;
   padding: 12px 18px;
   border-bottom: 1px solid var(--line);
+  /* the zero line across the whole chart, not only under the bars */
+  background: linear-gradient(var(--line-strong), var(--line-strong)) 18px 50% / calc(100% - 36px) 1px no-repeat;
 }
 .barCell {
   display: flex;
@@ -219,6 +222,29 @@
 }
 .bar[data-sign='neg'] .clip {
   bottom: -9px;
+}
+.legend {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 8px 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--flow-pos);
+}
+.swatch[data-sign='neg'] {
+  background: var(--flow-neg);
 }
 .note {
   margin: 0;

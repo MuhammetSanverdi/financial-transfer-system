@@ -9,6 +9,7 @@ import { Panel } from '../../ui/Panel';
 import { LoadError, Loading } from '../accounts/states';
 import { CustomerFormDialog } from './CustomerFormDialog';
 import page from '../../app/Page.module.css';
+import stack from '../../ui/StackedRows.module.css';
 import styles from './AdminCustomers.module.css';
 
 const DEBOUNCE_MS = 300;
@@ -68,7 +69,7 @@ export function CustomersPage() {
     body = (
       <>
         <div className={styles.scroll}>
-          <table className={styles.table}>
+          <table className={`${styles.table} ${stack.stacked}`}>
             <thead>
               <tr>
                 <th scope="col">Müşteri</th>
@@ -82,16 +83,20 @@ export function CustomersPage() {
             </thead>
             <tbody>
               {data?.items.map((c) => (
-                <tr key={c.id}>
-                  <td>
+                <tr key={c.id} className={`${styles.linkRow} ${stack.row}`}>
+                  <td className={stack.lead}>
+                    {/* Stretched over the row by CSS: the whole row opens the customer. */}
                     <Link to={`/yonetim/musteriler/${c.id}`} className={styles.name}>
                       {c.fullName}
                     </Link>
                   </td>
-                  <td className={styles.muted}>{c.email}</td>
-                  <td className={`${styles.muted} num`}>{c.phoneNumber}</td>
-                  <td className={`${styles.right} num`}>{c.accountCount}</td>
-                  <td className={`${styles.muted} num`}>{formatDay(c.createdAt)}</td>
+                  <td className={`${styles.muted} ${styles.wrap} ${stack.sub}`}>{c.email}</td>
+                  <td className={`${styles.muted} ${stack.full} num`}>{c.phoneNumber}</td>
+                  <td className={`${styles.right} ${stack.end} num`}>
+                    {c.accountCount}
+                    <span className={styles.phoneOnly}> hesap</span>
+                  </td>
+                  <td className={`${styles.muted} ${stack.subEnd} num`}>{formatDay(c.createdAt)}</td>
                 </tr>
               ))}
             </tbody>

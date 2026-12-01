@@ -11,8 +11,9 @@ export function formatAmount(amount: number): string {
   return numberFormat.format(amount);
 }
 
+// Negative amounts get a real minus (U+2212), like formatSigned; Intl gives an ASCII hyphen.
 export function formatMoney(amount: number, currency: Currency): string {
-  return `${formatAmount(amount)} ${currencyLabels[currency]}`;
+  return `${formatAmount(amount).replace(/^-/, '−')} ${currencyLabels[currency]}`;
 }
 
 export function formatSigned(amount: number, currency: Currency, direction: EntryDirection): string {

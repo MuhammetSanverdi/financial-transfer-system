@@ -38,6 +38,10 @@ describe('formatting', () => {
     expect(formatMoney(1250.5, 'TRY')).toBe('1.250,50 ₺');
   });
 
+  it('formatMoney_Negative_UsesRealMinus', () => {
+    expect(formatMoney(-1250.5, 'TRY')).toBe('−1.250,50 ₺');
+  });
+
   it('formatMoney_Usd_UsesCode', () => {
     expect(formatMoney(300, 'USD')).toBe('300,00 USD');
   });

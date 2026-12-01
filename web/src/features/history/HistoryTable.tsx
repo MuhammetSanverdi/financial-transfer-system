@@ -15,6 +15,16 @@ type Props = {
   admin?: boolean;
 };
 
+// Normal states stay quiet: only a pending or failed transaction says so, under its description.
+function ExceptionStatus({ item }: { item: HistoryItem }) {
+  if (item.status === 'Completed') return null;
+  return (
+    <div className={styles.sub}>
+      <StatusText status={item.status} failureReason={item.failureReason} />
+    </div>
+  );
+}
+
 /** Account history; each row links to the transaction. Under 640 px the rows stack. */
 export function HistoryTable({ items, sort, admin = false }: Props) {
   const ariaSort = (column: HistoryFilter['sort']) =>
@@ -25,16 +35,15 @@ export function HistoryTable({ items, sort, admin = false }: Props) {
       <thead>
         <tr>
           <th scope="col" aria-sort={ariaSort('CreatedAt')}>
-            Tarih
+            Tarih (TSİ)
           </th>
           <th scope="col">İşlem</th>
-          <th scope="col">Durum</th>
           <th scope="col" className={styles.right} aria-sort={ariaSort('Amount')}>
             Tutar
           </th>
           {admin ? null : (
             <th scope="col" className={styles.right}>
-              Bakiye
+              İşlem sonrası bakiye
             </th>
           )}
         </tr>
@@ -49,9 +58,7 @@ export function HistoryTable({ items, sort, admin = false }: Props) {
                 {/* Stretched over the whole row by CSS, so the row is one link without onClick on <tr>. */}
                 <TransactionLink item={t} className={styles.title} />
                 {detail ? <div className={`${styles.sub} num`}>{detail}</div> : null}
-              </td>
-              <td className={`${styles.status} ${stack.full}`}>
-                <StatusText status={t.status} failureReason={t.failureReason} />
+                <ExceptionStatus item={t} />
               </td>
               <td className={`${styles.right} ${styles.amount} ${stack.end}`}>
                 <TransactionAmount item={t} />
@@ -73,14 +80,14 @@ export function HistoryTable({ items, sort, admin = false }: Props) {
   );
 }
 
-/** The overview's short list: İşlem, Tarih, Tutar; the status replaces the detail line. Same phone rows as above. */
+/** The overview's short list: İşlem, Tarih (TSİ), Tutar; the status replaces the detail line. Same phone rows as above. */
 export function RecentTable({ items }: { items: HistoryItem[] }) {
   return (
     <table className={`${styles.table} ${stack.stacked}`}>
       <thead>
         <tr>
           <th scope="col">İşlem</th>
-          <th scope="col">Tarih</th>
+          <th scope="col">Tarih (TSİ)</th>
           <th scope="col" className={styles.right}>
             Tutar
           </th>

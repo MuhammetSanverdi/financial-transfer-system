@@ -181,8 +181,8 @@ export async function fillTransfer(page: Page, from: Account, target: string, am
   await navigate(page, `/transfer?from=${from.id}`);
   await expect(page.getByRole('heading', { name: 'Transfer', level: 1 })).toBeVisible();
   await page.getByLabel('Alıcı hesap numarası').fill(target);
-  // The recipient lookup has answered (masked holder · currency · status).
-  await expect(page.getByText(/ · (aktif|pasif)$/)).toBeVisible();
+  // The recipient lookup has answered (masked holder · "TL hesabı", status beside it).
+  await expect(page.getByText(/ hesabı$/)).toBeVisible();
   await page.getByLabel('Tutar', { exact: true }).fill(typed(amount));
   await page.getByLabel('Açıklama (isteğe bağlı)').fill(description);
   await page.getByRole('button', { name: 'Devam et' }).click();
@@ -201,7 +201,7 @@ export async function fillTransferModal(page: Page, from: Account | null, target
     await page.getByRole('option', { name: new RegExp(`•••• ${from.accountNumber.slice(-4)}`) }).click();
   }
   await dialog.getByLabel('Alıcı hesap numarası').fill(target);
-  await expect(dialog.getByText(/ · (aktif|pasif)$/)).toBeVisible();
+  await expect(dialog.getByText(/ hesabı$/)).toBeVisible();
   await dialog.getByLabel('Tutar', { exact: true }).fill(typed(amount));
   await dialog.getByLabel('Açıklama (isteğe bağlı)').fill(description);
   await dialog.getByRole('button', { name: 'Devam et' }).click();

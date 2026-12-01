@@ -16,6 +16,7 @@ import { LoadError, Loading } from '../accounts/states';
 import { AccountStatusDialog } from './AccountStatusDialog';
 import { CustomerFormDialog } from './CustomerFormDialog';
 import page from '../../app/Page.module.css';
+import stack from '../../ui/StackedRows.module.css';
 import styles from './AdminCustomers.module.css';
 
 export function CustomerDetailPage() {
@@ -34,7 +35,9 @@ export function CustomerDetailPage() {
         <div className={page.head}>
           <h1 className={page.title}>Müşteri detayı</h1>
         </div>
-        <Panel>{customer.isError ? <LoadError error={customer.error} onRetry={() => customer.refetch()} /> : <Loading />}</Panel>
+        <Panel padded={!customer.isPending}>
+          {customer.isError ? <LoadError error={customer.error} onRetry={() => customer.refetch()} /> : <Loading rows={3} />}
+        </Panel>
       </div>
     );
   }
@@ -43,7 +46,7 @@ export function CustomerDetailPage() {
     <div className={page.page}>
       <div className={`${page.head} ${styles.head}`}>
         <div>
-          <Link to="/yonetim/musteriler" className={styles.back}>
+          <Link to="/yonetim/musteriler" className={page.back}>
             ← Müşteriler
           </Link>
           <h1 className={page.title}>
@@ -91,7 +94,8 @@ export function CustomerDetailPage() {
           <EmptyState title="Bu müşterinin hesabı yok." description="Hesap aç ile para birimini seçerek başlayın." />
         ) : (
           <div className={styles.scroll}>
-            <table className={styles.table}>
+            {/* On a phone each account is a stacked row with its status action at full width. */}
+            <table className={`${styles.table} ${stack.stacked}`}>
               <thead>
                 <tr>
                   <th scope="col">Hesap</th>
@@ -106,8 +110,8 @@ export function CustomerDetailPage() {
               </thead>
               <tbody>
                 {c.accounts.map((a) => (
-                  <tr key={a.id}>
-                    <td>
+                  <tr key={a.id} className={stack.row}>
+                    <td className={`${stack.lead} ${stack.tall}`}>
                       <Link to={`/hesaplar/${a.id}`} className={styles.name}>
                         {a.name}
                       </Link>
@@ -115,11 +119,11 @@ export function CustomerDetailPage() {
                         <AccountNumber accountNumber={a.accountNumber} accountName={a.name} />
                       </div>
                     </td>
-                    <td className={styles.muted}>{accountStatusLabels[a.status]}</td>
-                    <td className={styles.right}>
+                    <td className={`${styles.muted} ${stack.subEnd}`}>{accountStatusLabels[a.status]}</td>
+                    <td className={`${styles.right} ${stack.end}`}>
                       <Money amount={a.balance} currency={a.currency} />
                     </td>
-                    <td className={styles.right}>
+                    <td className={`${styles.right} ${styles.action} ${stack.full}`}>
                       <Button
                         aria-label={`${a.status === 'Active' ? 'Pasif yap' : 'Aktif yap'}, ${maskAccountNumber(a.accountNumber)}`}
                         onClick={() => setStatusFor(a)}

@@ -9,7 +9,7 @@ import { Panel } from '../../ui/Panel';
 import { LoadError, Loading } from '../accounts/states';
 import page from '../../app/Page.module.css';
 import { PeriodicTab } from './PeriodicTab';
-import { defaultPeriod, PRESETS, presetRange, validateRange, type Preset } from './range';
+import { DEFAULT_PRESET, defaultPeriod, PRESETS, presetRange, validateRange, type Preset } from './range';
 import { emptyScope, ScopePicker, type Scope } from './ScopePicker';
 import { Segmented } from './Segmented';
 import { StatementTab } from './StatementTab';
@@ -23,6 +23,7 @@ const TABS = [
 ] as const;
 
 const PRESET_OPTIONS: { value: Preset; label: string }[] = [
+  { value: '30', label: 'Son 30 gün' },
   { value: 'ay', label: 'Bu ay' },
   { value: 'gecen', label: 'Geçen ay' },
   { value: '90', label: 'Son 90 gün' },
@@ -41,7 +42,7 @@ export function ReportsPage() {
   const accounts = useMyAccounts(!isAdmin);
 
   const tab = oneOf(params.get('tab'), TABS.map((t) => t.id), 'ekstre');
-  const preset = oneOf(params.get('r'), PRESETS, 'ay');
+  const preset = oneOf(params.get('r'), PRESETS, DEFAULT_PRESET);
   const range = preset === 'ozel' ? { from: params.get('from') ?? '', to: params.get('to') ?? '' } : presetRange(preset, now);
   const errors = preset === 'ozel' ? validateRange(range.from, range.to) : {};
   const rangeOk = Object.keys(errors).length === 0;
@@ -60,14 +61,14 @@ export function ReportsPage() {
   function choosePreset(p: Preset) {
     // Custom starts from what is on screen, so the user edits instead of retyping.
     if (p === 'ozel') update({ r: p, from: range.from || null, to: range.to || null });
-    else update({ r: p === 'ay' ? null : p, from: null, to: null });
+    else update({ r: p === DEFAULT_PRESET ? null : p, from: null, to: null });
   }
 
   const reportScope = isAdmin ? { accountId: scope.accountId, customerId: scope.customer?.id } : { accountId: scope.accountId };
   const statementAccount = scope.accountId || (isAdmin ? '' : (accounts.data?.[0]?.id ?? ''));
 
   let body;
-  if (!isAdmin && accounts.isPending) body = <Panel><Loading /></Panel>;
+  if (!isAdmin && accounts.isPending) body = <Panel padded={false}><Loading tiles={3} rows={4} /></Panel>;
   else if (!isAdmin && accounts.isError) body = <Panel><LoadError error={accounts.error} onRetry={() => accounts.refetch()} /></Panel>;
   else if (!isAdmin && (accounts.data ?? []).length === 0)
     body = <Panel><EmptyState title="Henüz hesabınız yok." description="Rapor almak için önce bir hesap açın." /></Panel>;

@@ -82,7 +82,8 @@ function totalCents(rows: Row[]): number {
 }
 
 function BatchForm({ accounts }: { accounts: Account[] }) {
-  const [sourceId, setSourceId] = useState(() => initialSource(accounts, null));
+  // Preselected like Transfer: the first active account; the user can change it.
+  const [sourceId, setSourceId] = useState(() => initialSource(accounts, accounts[0]?.id ?? null));
   const nextId = useRef(2);
   const [rows, setRows] = useState<Row[]>([{ id: 1, target: '', amount: '' }]);
   const [description, setDescription] = useState('');
@@ -265,7 +266,6 @@ function BatchForm({ accounts }: { accounts: Account[] }) {
                   error={rowError(r, 'amount')}
                   inputMode="decimal"
                   autoComplete="off"
-                  placeholder="0,00"
                   suffix={currencyLabels[currency]}
                 />
                 <Button

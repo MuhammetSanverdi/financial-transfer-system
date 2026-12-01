@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../../api/session';
@@ -100,6 +100,30 @@ describe('ReportsPage', () => {
     expect(opening.parentElement).toHaveTextContent('1.000,00 ₺');
     expect(screen.getByText('Kapanış bakiyesi').parentElement).toHaveTextContent('1.250,50 ₺');
     expect(screen.getByRole('link', { name: 'Para yatırma' })).toHaveAttribute('href', '/islemler/TX-1');
+  });
+
+  it('ReportsPage_Default_IsLast30DaysLikeOverview', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
+    try {
+      fetchMock.mockImplementation(
+        routeFetch({
+          'GET /api/accounts/me': json({ data: [account()] }),
+          'GET /api/reports/transaction-stats': json({ data: { byType: [], totalCompleted: 0, totalFailed: 0, successRate: 0 } }),
+        }),
+      );
+      renderApp('/raporlar?tab=istatistik');
+
+      expect(await screen.findByRole('button', { name: 'Son 30 gün' })).toHaveAttribute('aria-pressed', 'true');
+      const statsUrl = () => fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.includes('/transaction-stats'));
+      await waitFor(() => expect(statsUrl()).toBeDefined());
+      const stats = statsUrl();
+      const query = new URL(stats!, 'http://x').searchParams;
+      expect(query.get('from')).toBe('2026-11-02');
+      expect(query.get('to')).toBe('2026-12-01');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('ReportsPage_Range367Days_Rejected', async () => {

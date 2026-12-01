@@ -1,7 +1,8 @@
 import { Link } from 'react-router';
 import { useStatement, type ReportRange } from '../../api/queries';
 import { formatDateTime } from '../../lib/dates';
-import { transactionTypeLabels } from '../../lib/labels';
+import { transferDirectionLabels, transactionTypeLabels } from '../../lib/labels';
+import { useReturnState } from '../history/returnTo';
 import { EmptyState } from '../../ui/EmptyState';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
@@ -12,9 +13,10 @@ type Props = { accountId: string; range: ReportRange };
 
 export function StatementTab({ accountId, range }: Props) {
   const statement = useStatement(accountId, range);
+  const returnState = useReturnState();
 
   if (accountId === '') return <Panel><EmptyState title="Hesap seçin." description="Ekstre tek bir hesap için hazırlanır." /></Panel>;
-  if (statement.isPending) return <Panel><Loading /></Panel>;
+  if (statement.isPending) return <Panel padded={false}><Loading tiles={3} rows={4} /></Panel>;
   if (statement.isError) return <Panel><LoadError error={statement.error} onRetry={() => statement.refetch()} title="Ekstre yüklenemedi." /></Panel>;
 
   const s = statement.data;
@@ -44,10 +46,10 @@ export function StatementTab({ accountId, range }: Props) {
               <caption className={styles.srOnly}>Hesap hareketleri</caption>
               <thead>
                 <tr>
-                  <th scope="col">Tarih</th>
+                  <th scope="col">Tarih (TSİ)</th>
                   <th scope="col">İşlem</th>
                   <th scope="col" className={styles.right}>Tutar</th>
-                  <th scope="col" className={styles.right}>Sonraki bakiye</th>
+                  <th scope="col" className={styles.right}>İşlem sonrası bakiye</th>
                 </tr>
               </thead>
               <tbody>
@@ -55,10 +57,10 @@ export function StatementTab({ accountId, range }: Props) {
                   <tr key={`${l.transactionNumber}-${l.createdAt}-${l.direction}`}>
                     <td className={`${styles.sub} num`}>{formatDateTime(l.createdAt)}</td>
                     <td>
-                      <Link to={`/islemler/${l.transactionNumber}`} className={styles.strong}>
-                        {transactionTypeLabels[l.type]}
+                      <Link to={`/islemler/${l.transactionNumber}`} state={returnState} className={styles.strong}>
+                        {l.type === 'Transfer' ? transferDirectionLabels[l.direction] : transactionTypeLabels[l.type]}
                       </Link>
-                      <div className={`${styles.sub} num`}>{[l.transactionNumber, l.description].filter(Boolean).join(' · ')}</div>
+                      {l.description ? <div className={styles.sub}>{l.description}</div> : null}
                     </td>
                     <td className={styles.right}>
                       <Money amount={l.amount} currency={s.currency} direction={l.direction} />

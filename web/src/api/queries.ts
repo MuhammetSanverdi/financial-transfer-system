@@ -280,9 +280,9 @@ export function postBatchTransfer(body: BatchTransferRequest, idempotencyKey: st
 // Balances, histories and reports all change after money moves (a Failed attempt is in history too).
 export function useInvalidateMoney() {
   const queryClient = useQueryClient();
-  return () => {
-    for (const queryKey of [queryKeys.myAccounts, ['account'], ['history'], ['reports'], ['transactions'], ['customer']]) {
-      void queryClient.invalidateQueries({ queryKey });
-    }
+  // Resolves when the active queries have refetched (failed refetches included).
+  return async () => {
+    const keys = [queryKeys.myAccounts, ['account'], ['history'], ['reports'], ['transactions'], ['customer']];
+    await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
   };
 }

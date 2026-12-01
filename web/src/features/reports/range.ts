@@ -1,7 +1,9 @@
 import { daysBetween, isBusinessDate, lastDays, toBusinessDate } from '../../lib/dates';
 
-export type Preset = 'ay' | 'gecen' | '90' | 'ozel';
-export const PRESETS: readonly Preset[] = ['ay', 'gecen', '90', 'ozel'];
+export type Preset = '30' | 'ay' | 'gecen' | '90' | 'ozel';
+export const PRESETS: readonly Preset[] = ['30', 'ay', 'gecen', '90', 'ozel'];
+// Same window as the overview's "Son 30 gün" figures.
+export const DEFAULT_PRESET: Preset = '30';
 export const MAX_RANGE_DAYS = 366;
 
 export type RangeErrors = Partial<Record<'from' | 'to', string>>;
@@ -10,6 +12,7 @@ export type RangeErrors = Partial<Record<'from' | 'to', string>>;
 export function presetRange(preset: Exclude<Preset, 'ozel'>, now: Date): { from: string; to: string } {
   const [y, m] = toBusinessDate(now).split('-').map(Number);
   const pad = (n: number) => String(n).padStart(2, '0');
+  if (preset === '30') return lastDays(now, 30);
   if (preset === 'ay') return { from: `${y}-${pad(m)}-01`, to: toBusinessDate(now) };
   if (preset === 'gecen') {
     const first = new Date(Date.UTC(y, m - 2, 1));

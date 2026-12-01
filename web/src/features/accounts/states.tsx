@@ -1,17 +1,13 @@
 import { errorText } from '../../api/errors';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
-import { Spinner } from '../../ui/Spinner';
-import styles from './states.module.css';
+import { Skeleton } from '../../ui/Skeleton';
 
 // Shared loading / error / empty bodies for screens that read the customer's accounts.
 
-export function Loading() {
-  return (
-    <div className={styles.loading}>
-      <Spinner />
-    </div>
-  );
+// A skeleton of the rows (and figure tiles) that are coming, so the layout does not jump.
+export function Loading({ rows = 5, tiles = 0 }: { rows?: number; tiles?: number }) {
+  return <Skeleton rows={rows} tiles={tiles} />;
 }
 
 export function LoadError({ error, onRetry, title = 'Bilgiler yüklenemedi.' }: { error: Error; onRetry: () => void; title?: string }) {

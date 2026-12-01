@@ -109,7 +109,9 @@ test('transferModal_fromOverview_balanceDropsOnce', async ({ customer, admin }) 
   const done = page.getByRole('dialog', { name: 'Transfer gönderildi' });
   await expect(done).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
-  await done.getByRole('button', { name: 'Kapat' }).last().click();
+  // The modal's receipt names the recipient too.
+  await expect(done.locator('dl > div').filter({ hasText: 'Alıcı' })).toContainText(`•••• ${target.slice(-4)}`);
+  await done.getByRole('button', { name: 'Kapat', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('button', { name: 'Para gönder' })).toBeFocused();
 
@@ -141,4 +143,32 @@ test('transferModal_fromAccountDetail_preselectsSource_balanceDropsOnce', async 
   expect((await api.account(before.id)).balance).toBeCloseTo(before.balance - amount, 2);
   const rows = (await api.history(before.id)).items.filter((t) => t.description === description);
   expect(rows).toHaveLength(1);
+});
+
+test('transfer_receipt_showsRecipientAndNewBalance', async ({ customer, admin }) => {
+  const { page, api } = customer;
+  await navigate(page, '/');
+  const target = await recipientNumber(admin);
+  const before = mainTry(await api.myAccounts());
+  const amount = 2.5;
+  const description = unique('e2e receipt');
+
+  const dialog = await fillTransfer(page, before, target, amount, description);
+  await dialog.getByRole('button', { name: 'Onayla ve gönder' }).click();
+  await expect(page.getByRole('heading', { name: 'Transfer gönderildi' })).toBeVisible();
+
+  // The receipt names the recipient (masked) and shows the balance the server reports afterwards.
+  const after = await api.account(before.id);
+  const row = (label: string) => page.locator('dl > div').filter({ has: page.locator('dt', { hasText: label }) });
+  await expect(row('Alıcı')).toContainText(`•••• ${target.slice(-4)}`);
+  await expect(row('Alıcı')).toContainText('*');
+  await expect(row('Gönderen')).toContainText(`•••• ${before.accountNumber.slice(-4)}`);
+  await expect(row('Açıklama')).toContainText(description);
+  await expect(row('Yeni bakiye')).toContainText(formatAmount(after.balance));
+  await expect(row('Tarih')).toContainText('TSİ');
+
+  // Opening Transfer again starts a fresh form.
+  await page.getByRole('navigation', { name: 'Ana gezinme' }).getByRole('link', { name: 'Transfer', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Transfer gönderildi' })).toHaveCount(0);
+  await expect(page.getByLabel('Tutar', { exact: true })).toHaveValue('');
 });

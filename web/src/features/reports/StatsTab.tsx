@@ -13,7 +13,7 @@ type Props = { range: ReportRange; scope: ReportScope; systemWide: boolean };
 export function StatsTab({ range, scope, systemWide }: Props) {
   const stats = useTransactionStats(range, scope);
 
-  if (stats.isPending) return <Panel><Loading /></Panel>;
+  if (stats.isPending) return <Panel padded={false}><Loading tiles={3} rows={4} /></Panel>;
   if (stats.isError) return <Panel><LoadError error={stats.error} onRetry={() => stats.refetch()} title="İstatistikler yüklenemedi." /></Panel>;
 
   const s = stats.data;
@@ -79,7 +79,7 @@ export function StatsTab({ range, scope, systemWide }: Props) {
 // System-wide only: money that moved between customers does not show in anyone's totals.
 function InternalVolume({ range }: { range: ReportRange }) {
   const summary = useSummaryReport(range);
-  if (summary.isPending) return <Panel title="Sistem geneli"><Loading /></Panel>;
+  if (summary.isPending) return <Panel title="Sistem geneli" padded={false}><Loading rows={2} /></Panel>;
   if (summary.isError) return <Panel title="Sistem geneli"><LoadError error={summary.error} onRetry={() => summary.refetch()} title="Özet yüklenemedi." /></Panel>;
   const rows = summary.data.currencies;
   return (

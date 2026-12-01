@@ -1,11 +1,14 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { ApiError } from '../../api/errors';
-import { useAccountLookup, type Account } from '../../api/queries';
+import { useAccountLookup, type Account, type AccountLookup } from '../../api/queries';
 import { groupAccountNumber, isValidAccountNumber, maskAccountNumber } from '../../lib/accountNumber';
+import { formatDateTime } from '../../lib/dates';
 import { currencyLabels, currencyNames, failureReasonLabels, unknownFailureReasonLabel } from '../../lib/labels';
-import { formatMoney, fromCents, parseAmount, toCents } from '../../lib/money';
+import { fromCents, parseAmount, toCents } from '../../lib/money';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
+import { IconCheck } from '../../ui/icons';
+import { Money } from '../../ui/Money';
 import { StepModal } from '../../ui/StepModal';
 import { FOCUSABLE } from '../../ui/modal';
 import { Panel } from '../../ui/Panel';
@@ -36,6 +39,13 @@ const stepTitles: Record<Step, string> = {
   failed: 'Transfer gerçekleşmedi',
 };
 
+const OVERDRAFT_WARNING = 'Bakiyeniz bu tutar için yetersiz; işlem gerçekleşmeyebilir.';
+
+// Warn only: the server decides and records a failed attempt.
+function exceedsBalance(account: Account | undefined, amount: number | null): boolean {
+  return account !== undefined && amount !== null && toCents(amount) > toCents(account.balance);
+}
+
 /** The transfer form, its confirmation and outcome; used by the /transfer page and the "Para gönder" modal. */
 export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed = false, modal }: Props) {
   const [sourceId, setSourceId] = useState(() => initialSource(accounts, initialSourceId));
@@ -50,6 +60,8 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
   const bodyRef = useRef<HTMLDivElement>(null);
 
   const source = accounts.find((a) => a.id === sourceId);
+  const typedAmount = parseAmount(amountText);
+  const overdraftTyped = exceedsBalance(source, typedAmount.ok ? typedAmount.value : null);
   const request = intent.request;
   const sent = request ? accounts.find((a) => a.id === request.sourceAccountId) : undefined;
   const confirm = confirmStep(intent.state, intent.error);
@@ -117,7 +129,8 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
   }
 
   const holder = lookup.data?.accountNumber === request?.targetAccountNumber ? lookup.data?.maskedHolderName : undefined;
-  const rows: SummaryRow[] =
+  const overdraftSent = request !== null && exceedsBalance(sent, request.amount);
+  const partyRows: SummaryRow[] =
     request && sent
       ? [
           { label: 'Gönderen', value: <span className="num">{`${sent.name} · ${maskAccountNumber(sent.accountNumber)}`}</span> },
@@ -126,15 +139,24 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
             value: <span className="num">{[holder, maskAccountNumber(request.targetAccountNumber)].filter(Boolean).join(' · ')}</span>,
           },
           ...(request.description ? [{ label: 'Açıklama', value: request.description }] : []),
-          { label: 'Masraf', value: <span className="num">{formatMoney(0, sent.currency)}</span> },
+        ]
+      : [];
+  const rows: SummaryRow[] =
+    request && sent
+      ? [
+          ...partyRows,
+          { label: 'Masraf', value: <Money amount={0} currency={sent.currency} inline /> },
           {
             label: 'İşlem sonrası bakiye',
             value: (
-              <span className="num">{formatMoney(fromCents(toCents(sent.balance) - toCents(request.amount)), sent.currency)}</span>
+              <span className={overdraftSent ? styles.danger : undefined}>
+                <Money amount={fromCents(toCents(sent.balance) - toCents(request.amount))} currency={sent.currency} inline />
+              </span>
             ),
           },
         ]
       : [];
+  const confirmWarning = overdraftSent ? OVERDRAFT_WARNING : undefined;
 
   const form = (
     <form className={styles.form} onSubmit={submit} noValidate>
@@ -163,20 +185,24 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
         />
         <TargetPreview lookup={lookup} lookupNumber={lookupNumber} target={target} source={source} />
       </div>
-      <Field
-        label="Tutar"
-        size="lg"
-        value={amountText}
-        onChange={(v) => {
-          setAmountText(v);
-          edited('amount');
-        }}
-        error={errors.amount}
-        inputMode="decimal"
-        autoComplete="off"
-        placeholder="0,00"
-        suffix={source ? currencyLabels[source.currency] : undefined}
-      />
+      <div className={styles.targetField}>
+        <Field
+          label="Tutar"
+          size="lg"
+          value={amountText}
+          onChange={(v) => {
+            setAmountText(v);
+            edited('amount');
+          }}
+          error={errors.amount}
+          inputMode="decimal"
+          autoComplete="off"
+          suffix={source ? currencyLabels[source.currency] : undefined}
+        />
+        <div aria-live="polite" className={styles.preview}>
+          {overdraftTyped && !errors.amount ? <p className={styles.warn}>{OVERDRAFT_WARNING}</p> : null}
+        </div>
+      </div>
       <Field
         label="Açıklama (isteğe bağlı)"
         value={description}
@@ -202,6 +228,15 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
     </form>
   );
 
+  const finishedAt = result ? formatDateTime(result.completedAt ?? result.createdAt, { zone: true }) : '';
+  let balanceText: ReactNode = refreshFailed ? 'Alınamadı' : 'Güncelleniyor…';
+  if (intent.newBalance !== null && sent) balanceText = <Money amount={intent.newBalance} currency={sent.currency} inline />;
+  // The receipt: who, from where, the new balance (success only) and when.
+  const receipt = (succeeded: boolean): SummaryRow[] => [
+    ...partyRows,
+    ...(succeeded ? [{ label: 'Yeni bakiye', value: balanceText }] : []),
+    { label: 'Tarih', value: <span className="num">{finishedAt}</span> },
+  ];
   const failure =
     intent.state === 'failed' && result
       ? {
@@ -210,7 +245,9 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
           reason: result.failureReason ? failureReasonLabels[result.failureReason] : unknownFailureReasonLabel,
           replayed: intent.replayed,
           note: 'Deneme işlem geçmişinize kaydedildi; bakiyeniz değişmedi.',
+          transactionNumber: result.transactionNumber,
           historyHref: `/islemler/${encodeURIComponent(result.transactionNumber)}`,
+          rows: receipt(false),
         }
       : null;
   const success =
@@ -221,6 +258,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
           replayed: intent.replayed,
           transactionNumber: result.transactionNumber,
           historyHref: `/islemler/${encodeURIComponent(result.transactionNumber)}`,
+          rows: receipt(true),
         }
       : null;
 
@@ -251,6 +289,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
                 amount={request.amount}
                 currency={sent.currency}
                 rows={rows}
+                warning={confirmWarning}
                 error={intent.error}
                 showError={confirm.errorKind !== null}
               />
@@ -300,7 +339,14 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
     return (
       <>
         {refreshFailed ? <RefreshWarning /> : null}
-        <TransferResult outcome="succeeded" heading={stepTitles.succeeded} {...success} onNew={startOver} newLabel="Yeni transfer" />
+        <TransferResult
+          outcome="succeeded"
+          heading={stepTitles.succeeded}
+          {...success}
+          onNew={startOver}
+          newLabel="Yeni transfer"
+          className={styles.formPanel}
+        />
       </>
     );
   }
@@ -309,7 +355,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
     <>
       {refreshFailed ? <RefreshWarning /> : null}
       {intent.uncertain ? <UncertainNote /> : null}
-      {failure ? <TransferResult outcome="failed" heading={stepTitles.failed} {...failure} /> : null}
+      {failure ? <TransferResult outcome="failed" heading={stepTitles.failed} {...failure} className={styles.formPanel} /> : null}
       <Panel className={styles.formPanel}>{form}</Panel>
       {request && sent ? (
         <ConfirmTransferDialog
@@ -317,6 +363,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
           amount={request.amount}
           currency={sent.currency}
           rows={rows}
+          warning={confirmWarning}
           state={intent.state}
           error={intent.error}
           onConfirm={intent.confirm}
@@ -335,17 +382,18 @@ type PreviewProps = {
   source: Account | undefined;
 };
 
-/** Masked holder, currency and status of the target; mismatches warn but do not block (the server decides). */
+/** The recipient as a confirmed row (masked holder, currency, status); mismatches warn but do not block (the server decides). */
 function TargetPreview({ lookup, lookupNumber, target, source }: PreviewProps) {
   const warnings: string[] = [];
   if (source && target === source.accountNumber) warnings.push('Gönderen hesapla aynı hesap.');
 
-  let info: string | null = null;
+  let found: AccountLookup | null = null;
+  let searching = false;
   if (lookupNumber && lookupNumber === target) {
-    if (lookup.isFetching && !lookup.data) info = 'Hesap aranıyor…';
+    if (lookup.isFetching && !lookup.data) searching = true;
     else if (lookup.data) {
       const t = lookup.data;
-      info = `${t.maskedHolderName} · ${currencyNames[t.currency]} · ${t.isActive ? 'aktif' : 'pasif'}`;
+      found = t;
       if (!t.isActive) warnings.push('Alıcı hesap pasif; transfer gerçekleşmeyebilir.');
       if (source && t.currency !== source.currency)
         warnings.push(
@@ -360,7 +408,18 @@ function TargetPreview({ lookup, lookupNumber, target, source }: PreviewProps) {
 
   return (
     <div aria-live="polite" className={styles.preview}>
-      {info ? <p className={`${styles.lookup} num`}>{info}</p> : null}
+      {searching ? <p className={styles.searching}>Hesap aranıyor…</p> : null}
+      {found ? (
+        <p className={`${styles.recipient} num`}>
+          <span className={styles.recipientIcon}>
+            <IconCheck />
+          </span>
+          <span>
+            {found.maskedHolderName} · {currencyNames[found.currency]} hesabı
+          </span>
+          <span className={styles.recipientStatus}>{found.isActive ? 'aktif' : 'pasif'}</span>
+        </p>
+      ) : null}
       {warnings.map((w) => (
         <p key={w} className={styles.warn}>
           {w}
