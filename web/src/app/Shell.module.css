@@ -6,8 +6,8 @@
 */
 .shell {
   --gutter: 16px;
-  /* the floating top bar: 8px gap + 52px bar + 8px air */
-  --sticky-top: calc(68px + env(safe-area-inset-top));
+  /* bottom edge of the floating top bar (8px gap + 52px); sticky headers sit flush under it, as on a laptop */
+  --sticky-top: calc(60px + env(safe-area-inset-top));
   position: relative;
   min-height: 100vh;
 }
