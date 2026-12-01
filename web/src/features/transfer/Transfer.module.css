@@ -165,6 +165,7 @@
   gap: 10px;
 }
 .rowsHead {
+  margin-bottom: -4px;
   color: var(--muted);
   font-size: 11px;
   font-weight: 500;
@@ -188,6 +189,12 @@
 .remove {
   min-height: 40px;
   padding: 0;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+.remove:hover:not(:disabled) {
+  color: var(--ink);
 }
 .total {
   display: flex;
@@ -215,8 +222,19 @@
   .row {
     grid-template-columns: 24px minmax(0, 1fr) 40px;
   }
+  .row {
+    row-gap: 8px;
+  }
   .row > :nth-child(3) {
     grid-column: 2;
+  }
+  /* remove sits beside the account number, not the amount */
+  .row > :nth-child(4) {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .rows {
+    gap: 18px;
   }
 }
 

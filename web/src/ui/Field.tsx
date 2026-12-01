@@ -10,9 +10,11 @@ type Props = Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'className' | 
   // Shown inside the box after the value, e.g. a currency.
   suffix?: ReactNode;
   size?: 'md' | 'lg';
+  // For repeated rows under one visible column header: the label stays for screen readers.
+  hideLabel?: boolean;
 };
 
-export function Field({ label, value, onChange, error, hint, suffix, size = 'md', id: idProp, type = 'text', ...rest }: Props) {
+export function Field({ label, value, onChange, error, hint, suffix, size = 'md', hideLabel = false, id: idProp, type = 'text', ...rest }: Props) {
   const autoId = useId();
   const id = idProp ?? autoId;
   const errorId = `${id}-err`;
@@ -21,7 +23,7 @@ export function Field({ label, value, onChange, error, hint, suffix, size = 'md'
 
   return (
     <div className={styles.field}>
-      <label htmlFor={id} className={styles.label}>
+      <label htmlFor={id} className={hideLabel ? styles.srOnly : styles.label}>
         {label}
       </label>
       <div className={`${styles.box} ${size === 'lg' ? styles.lg : ''}`} data-invalid={error ? true : undefined}>

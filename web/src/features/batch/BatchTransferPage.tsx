@@ -29,6 +29,7 @@ import { batchFailureText, dialogErrorKind, errorField, fieldErrors, formErrorMe
 import { TransferResult } from '../transfer/TransferResult';
 import { useMoneyIntent } from '../transfer/useMoneyIntent';
 import page from '../../app/Page.module.css';
+import { IconClose } from '../../ui/icons';
 import styles from '../transfer/Transfer.module.css';
 
 export const MAX_ITEMS = 100;
@@ -247,6 +248,11 @@ function BatchForm({ accounts, loading = false }: { accounts: Account[]; loading
               placeholder={loading ? 'Hesaplar yükleniyor…' : 'Hesap seçin'}
               error={sourceError}
             />
+            <div className={styles.rowsHead} aria-hidden="true">
+              <span />
+              <span>Alıcı hesap numarası</span>
+              <span>Tutar</span>
+            </div>
             <ol className={styles.rows}>
               {rows.map((r, i) => (
                 <li key={r.id} className={styles.row}>
@@ -258,6 +264,7 @@ function BatchForm({ accounts, loading = false }: { accounts: Account[]; loading
                     value={groupAccountNumber(r.target)}
                     onChange={(v) => updateRow(r.id, { target: v.replace(/\D/g, '').slice(0, 16) }, 'target')}
                     error={rowError(r, 'target')}
+                    hideLabel
                     inputMode="numeric"
                     autoComplete="off"
                     maxLength={19}
@@ -268,7 +275,9 @@ function BatchForm({ accounts, loading = false }: { accounts: Account[]; loading
                     value={r.amount}
                     onChange={(v) => updateRow(r.id, { amount: v }, 'amount')}
                     error={rowError(r, 'amount')}
+                    hideLabel
                     inputMode="decimal"
+                    placeholder="0,00"
                     autoComplete="off"
                     suffix={currencyLabels[currency]}
                   />
@@ -279,7 +288,7 @@ function BatchForm({ accounts, loading = false }: { accounts: Account[]; loading
                     disabled={rows.length === 1}
                     onClick={() => removeRow(r.id)}
                   >
-                    ✕
+                    <IconClose size={16} />
                   </Button>
                 </li>
               ))}
