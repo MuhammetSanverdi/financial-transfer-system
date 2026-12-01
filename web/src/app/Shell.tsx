@@ -4,6 +4,7 @@ import { matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-rout
 import { apiFetch } from '../api/client';
 import { queryKeys, type Account } from '../api/queries';
 import { session } from '../api/session';
+import { CashDeskProvider } from '../features/cash/CashDesk';
 import { SendMoneyProvider, useSendMoney } from '../features/transfer/SendMoney';
 import { ArrowLeftRight } from 'lucide-react';
 import { IconLogout } from '../ui/icons';
@@ -125,67 +126,69 @@ export function Shell() {
 
   return (
     <SendMoneyProvider>
-      <div className={restricted ? `${styles.shell} ${styles.restricted}` : styles.shell}>
-        {restricted ? null : (
-          <nav className={`${styles.side} ${styles.glass} no-print`} aria-label="Ana gezinme">
-            <div className={styles.brand}>
-              <span className={styles.logo} aria-hidden="true">
-                <ArrowLeftRight size={18} strokeWidth={2.2} />
-              </span>
-              <span className={styles.brandText}>
-                FinancialTransfer
-                <span className={styles.section}>{menu.section}</span>
-              </span>
-            </div>
-            <NavList menu={menu} />
-          </nav>
-        )}
+      <CashDeskProvider enabled={user.role === 'Customer' && !restricted}>
+        <div className={restricted ? `${styles.shell} ${styles.restricted}` : styles.shell}>
+          {restricted ? null : (
+            <nav className={`${styles.side} ${styles.glass} no-print`} aria-label="Ana gezinme">
+              <div className={styles.brand}>
+                <span className={styles.logo} aria-hidden="true">
+                  <ArrowLeftRight size={18} strokeWidth={2.2} />
+                </span>
+                <span className={styles.brandText}>
+                  FinancialTransfer
+                  <span className={styles.section}>{menu.section}</span>
+                </span>
+              </div>
+              <NavList menu={menu} />
+            </nav>
+          )}
 
-        <div className={styles.column}>
-          <header className={`${styles.topbar} ${styles.glass} no-print`}>
-            <div className={styles.crumb}>
-              {crumbs.map((c, i) => (
-                <Fragment key={i}>
-                  {i > 0 ? (
-                    <span className={styles.crumbSep} aria-hidden="true">
-                      /
-                    </span>
-                  ) : null}
-                  <span className={i > 0 && i === crumbs.length - 1 ? styles.crumbCurrent : styles.crumbSection}>{c}</span>
-                </Fragment>
-              ))}
-            </div>
-            <div className={styles.user}>
-              <span className={styles.name}>{userName}</span>
-              <span className={styles.avatar} aria-hidden="true">
-                {initials(userName)}
-              </span>
-              {/* On a phone Çıkış lives in the "Menü" sheet, unless there is no tab bar. */}
-              <span className={restricted ? undefined : styles.desktopOnly}>
-                <button
-                  type="button"
-                  className={styles.logout}
-                  aria-label="Çıkış"
-                  title="Çıkış"
-                  disabled={leaving}
-                  aria-busy={leaving || undefined}
-                  onClick={() => void logout()}
-                >
-                  <IconLogout />
-                </button>
-              </span>
-            </div>
-          </header>
+          <div className={styles.column}>
+            <header className={`${styles.topbar} ${styles.glass} no-print`}>
+              <div className={styles.crumb}>
+                {crumbs.map((c, i) => (
+                  <Fragment key={i}>
+                    {i > 0 ? (
+                      <span className={styles.crumbSep} aria-hidden="true">
+                        /
+                      </span>
+                    ) : null}
+                    <span className={i > 0 && i === crumbs.length - 1 ? styles.crumbCurrent : styles.crumbSection}>{c}</span>
+                  </Fragment>
+                ))}
+              </div>
+              <div className={styles.user}>
+                <span className={styles.name}>{userName}</span>
+                <span className={styles.avatar} aria-hidden="true">
+                  {initials(userName)}
+                </span>
+                {/* On a phone Çıkış lives in the "Menü" sheet, unless there is no tab bar. */}
+                <span className={restricted ? undefined : styles.desktopOnly}>
+                  <button
+                    type="button"
+                    className={styles.logout}
+                    aria-label="Çıkış"
+                    title="Çıkış"
+                    disabled={leaving}
+                    aria-busy={leaving || undefined}
+                    onClick={() => void logout()}
+                  >
+                    <IconLogout />
+                  </button>
+                </span>
+              </div>
+            </header>
 
-          <main ref={mainRef} tabIndex={-1} className={restricted ? styles.main : `${styles.main} ${styles.withTabs}`}>
-            <div className={styles.content}>
-              <Outlet />
-            </div>
-          </main>
+            <main ref={mainRef} tabIndex={-1} className={restricted ? styles.main : `${styles.main} ${styles.withTabs}`}>
+              <div className={styles.content}>
+                <Outlet />
+              </div>
+            </main>
+          </div>
+
+          {restricted ? null : <TabBar menu={menu} userName={userName} leaving={leaving} onLogout={() => void logout()} />}
         </div>
-
-        {restricted ? null : <TabBar menu={menu} userName={userName} leaving={leaving} onLogout={() => void logout()} />}
-      </div>
+      </CashDeskProvider>
     </SendMoneyProvider>
   );
 }

@@ -17,7 +17,7 @@ import { currencyNames, type Currency } from '../../lib/labels';
 import { formatSigned, fromCents, toCents } from '../../lib/money';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
-import { IconBatch, IconChart, IconLeft, IconPlus, IconRight, IconSend } from '../../ui/icons';
+import { IconBatch, IconCash, IconChart, IconLeft, IconPlus, IconRight, IconSend } from '../../ui/icons';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
 import { Bone, SkeletonRegion } from '../../ui/Skeleton';
@@ -25,6 +25,7 @@ import { AccountCard, AccountCardSkeleton, AccountCards, AddAccountCard } from '
 import { OpenAccountDialog } from '../accounts/OpenAccountDialog';
 import { LoadError, NoAccounts } from '../accounts/states';
 import { DayGroupedList, DayGroupedListSkeleton } from '../history/DayGroupedList';
+import { useCashDesk } from '../cash/CashDesk';
 import { useSendMoney } from '../transfer/SendMoney';
 import page from '../../app/Page.module.css';
 import styles from './OverviewPage.module.css';
@@ -313,6 +314,7 @@ function BalanceHero({ accounts, summary }: { accounts: Account[]; summary: UseQ
 /** Round shortcuts under the balances; "Para gönder" is the one saffron action. */
 export function QuickActions({ onOpenAccount }: { onOpenAccount: () => void }) {
   const { openSendMoney } = useSendMoney();
+  const { openCash } = useCashDesk();
   return (
     <nav className={styles.actions} aria-label="Hızlı işlemler">
       <button
@@ -332,6 +334,12 @@ export function QuickActions({ onOpenAccount }: { onOpenAccount: () => void }) {
         </span>
         Toplu transfer
       </Link>
+      <button type="button" className={styles.action} aria-haspopup="dialog" onClick={() => openCash()}>
+        <span className={styles.circle} aria-hidden="true">
+          <IconCash size={20} />
+        </span>
+        Yatır / Çek
+      </button>
       <button type="button" className={styles.action} aria-haspopup="dialog" onClick={onOpenAccount}>
         <span className={styles.circle} aria-hidden="true">
           <IconPlus size={20} />

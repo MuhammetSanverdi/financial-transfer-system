@@ -43,12 +43,11 @@
 /* card and actions side by side */
 @media (min-width: 1024px) {
   .head {
-    grid-template-columns: minmax(0, 1fr) 180px;
+    grid-template-columns: minmax(0, 1fr) 280px;
     align-items: end;
   }
   .actions {
     display: grid;
-    grid-template-columns: 1fr;
   }
 }
 /* a side column with the card, the actions and the filters */
@@ -63,12 +62,6 @@
   }
   .head {
     grid-template-columns: 1fr;
-  }
-  .actions {
-    grid-template-columns: 1.4fr 1fr 1fr;
-  }
-  .send {
-    grid-column: auto;
   }
   .actions > * {
     padding: 0 10px;

@@ -1,14 +1,18 @@
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useEffectEvent, useState } from 'react';
 import {
   postCash,
+  queryKeys,
   useCustomerAccounts,
   useInvalidateMoney,
+  useMyAccounts,
   type Account,
   type CashMode,
   type CashRequest,
   type TransactionResult,
 } from '../../api/queries';
 import { maskAccountNumber } from '../../lib/accountNumber';
+import { sortAccounts } from '../../lib/accounts';
 import { currencyLabels, failureReasonLabels, unknownFailureReasonLabel } from '../../lib/labels';
 import { formatMoney, fromCents, parseAmount, toCents } from '../../lib/money';
 import { CopyButton } from '../../ui/CopyButton';
@@ -36,13 +40,27 @@ const text: Record<CashMode, { confirm: string; done: string; failed: string; ro
 
 type Errors = Partial<Record<'account' | 'amount' | 'description' | 'form', string>>;
 
-type Props = { open: boolean; onClose: () => void };
+// What an entry point preselects, e.g. the account page's "Para çek".
+export type CashPreset = { accountId?: string; mode?: CashMode };
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  // Admin picks a customer first; a customer picks among their own active accounts.
+  variant: 'admin' | 'customer';
+  // A new object per opening; applied once, unless an unknown outcome is pending.
+  preset?: CashPreset | null;
+};
+
+// The server balance after a recorded outcome, tied to the request it belongs to.
+type BalanceAfter = { request: CashRequest; balance: number };
 
 /**
- * Admin cash desk: customer → active account → amount, then the shared confirm step and result.
+ * Cash desk: (customer →) active account → amount, then the shared confirm step and result.
  * Stays mounted while closed so an intent with an unknown outcome keeps its key.
  */
-export function CashDialog({ open, onClose }: Props) {
+export function CashDialog({ open, onClose, variant, preset = null }: Props) {
+  const isAdmin = variant === 'admin';
   const [mode, setMode] = useState<CashMode>('deposit');
   const [scope, setScope] = useState<Scope>(emptyScope);
   const [amountText, setAmountText] = useState('');
@@ -50,10 +68,26 @@ export function CashDialog({ open, onClose }: Props) {
   const [errors, setErrors] = useState<Errors>({});
   // The account as confirmed: the confirm step must not vanish if it is passivated during a retry.
   const [chosen, setChosen] = useState<Account | null>(null);
-  const accounts = useCustomerAccounts(scope.customer?.id ?? '');
+  const [balanceAfter, setBalanceAfter] = useState<BalanceAfter | null>(null);
+  const customerId = scope.customer?.id ?? '';
+  const customerAccounts = useCustomerAccounts(isAdmin ? customerId : '');
+  const myAccounts = useMyAccounts(!isAdmin);
+  const accounts = isAdmin ? customerAccounts : myAccounts;
+  const accountsKey = isAdmin ? [...queryKeys.customer(customerId), 'accounts'] : queryKeys.myAccounts;
+  const queryClient = useQueryClient();
   const invalidate = useInvalidateMoney();
+
+  // The result shows the refetched balance only, never one computed on the client.
+  async function recorded(request: CashRequest) {
+    await invalidate();
+    const state = queryClient.getQueryState<Account[]>(accountsKey);
+    if (!state || state.status !== 'success' || state.isInvalidated) return;
+    const after = state.data?.find((a) => a.id === request.accountId);
+    if (after) setBalanceAfter({ request, balance: after.balance });
+  }
+
   const intent = useMoneyIntent<CashRequest, TransactionResult>(postCash, {
-    onRecorded: invalidate,
+    onRecorded: (request) => void recorded(request),
     onUncertain: invalidate,
     onError: (error) => {
       // 400/404 come back to the form; lost responses, 409 and 429 stay in the confirm dialog.
@@ -68,10 +102,25 @@ export function CashDialog({ open, onClose }: Props) {
     },
   });
 
-  const active = (accounts.data ?? []).filter((a) => a.status === 'Active');
+  // Applied while rendering, so the first frame already shows the preselection.
+  const [appliedPreset, setAppliedPreset] = useState<CashPreset | null>(null);
+  if (preset !== appliedPreset) {
+    setAppliedPreset(preset);
+    // A pending unknown outcome keeps its form: reopening must resend that body under its key.
+    if (preset && !intent.uncertain) {
+      if (preset.mode) setMode(preset.mode);
+      if (preset.accountId) setScope({ customer: null, accountId: preset.accountId });
+      setErrors({});
+    }
+  }
+
+  const active = sortAccounts((accounts.data ?? []).filter((a) => a.status === 'Active'));
+  const hasOwner = !isAdmin || scope.customer !== null;
   let accountPlaceholder = 'Önce müşteri seçin';
-  if (scope.customer) accountPlaceholder = accounts.isPending ? 'Hesaplar yükleniyor…' : active.length === 0 ? 'Aktif hesap yok' : 'Hesap seçin';
-  const account = active.find((a) => a.id === scope.accountId);
+  if (hasOwner) accountPlaceholder = accounts.isPending ? 'Hesaplar yükleniyor…' : active.length === 0 ? 'Aktif hesap yok' : 'Hesap seçin';
+  // A customer with a single active account gets it preselected.
+  const accountId = scope.accountId || (!isAdmin && active.length === 1 ? active[0].id : '');
+  const account = active.find((a) => a.id === accountId);
 
   function edited(field?: keyof Errors) {
     intent.reset();
@@ -95,10 +144,22 @@ export function CashDialog({ open, onClose }: Props) {
     onClose();
   }
 
+  // The back button leaves the page under the dialog: close it like "Vazgeç" would.
+  const left = useEffectEvent(() => {
+    if (!open || intent.state === 'sending') return;
+    if (intent.state === 'error') intent.cancel();
+    close();
+  });
+  useEffect(() => {
+    window.addEventListener('popstate', left);
+    return () => window.removeEventListener('popstate', left);
+  }, []);
+
   const request = intent.request;
   const result = intent.result;
   const confirmOpen = intent.state === 'confirming' || intent.state === 'sending' || (intent.state === 'error' && intent.error !== null && dialogErrorKind(intent.error) !== null);
   const resultOpen = (intent.state === 'succeeded' || intent.state === 'failed') && result !== null && request !== null;
+  const newBalance = balanceAfter && balanceAfter.request === request ? balanceAfter.balance : null;
 
   return (
     <>
@@ -120,7 +181,7 @@ export function CashDialog({ open, onClose }: Props) {
         >
           {intent.uncertain ? (
             <p role="status" className={styles.note}>
-              Son işlemin sonucu bilinmiyor. Tekrar göndermeden önce işlem listesini kontrol edin.
+              Son işlemin sonucu bilinmiyor. Tekrar göndermeden önce {isAdmin ? 'işlem listesini' : 'hesap hareketlerini'} kontrol edin.
             </p>
           ) : null}
           <Segmented
@@ -132,33 +193,35 @@ export function CashDialog({ open, onClose }: Props) {
               edited();
             }}
           />
-          <ScopePicker
-            scope={scope}
-            requireAccount={false}
-            showAccount={false}
-            customerPlaceholder="Müşteri seçin"
-            onChange={(s) => {
-              setScope(s);
-              edited('account');
-            }}
-          />
+          {isAdmin ? (
+            <ScopePicker
+              scope={scope}
+              requireAccount={false}
+              showAccount={false}
+              customerPlaceholder="Müşteri seçin"
+              onChange={(s) => {
+                setScope(s);
+                edited('account');
+              }}
+            />
+          ) : null}
           {/* Always shown so the steps are visible; usable once a customer is picked. */}
-          {scope.customer && accounts.isError ? (
+          {hasOwner && accounts.isError ? (
             <p role="alert" className={styles.formError}>
               Hesaplar yüklenemedi.
             </p>
           ) : (
             <Select
               label="Hesap"
-              value={scope.accountId}
+              value={accountId}
               options={sourceOptions(active)}
               placeholder={accountPlaceholder}
-              disabled={!scope.customer || accounts.isPending || active.length === 0}
+              disabled={!hasOwner || accounts.isPending || active.length === 0}
               onChange={(id) => {
                 setScope({ ...scope, accountId: id });
                 edited('account');
               }}
-              error={scope.customer ? errors.account : errors.account && 'Önce müşteri seçin.'}
+              error={hasOwner ? errors.account : errors.account && 'Önce müşteri seçin.'}
             />
           )}
           <Field
@@ -198,7 +261,7 @@ export function CashDialog({ open, onClose }: Props) {
           amount={request.amount}
           currency={chosen.currency}
           rows={[
-            { label: 'Müşteri', value: scope.customer?.name },
+            ...(isAdmin ? [{ label: 'Müşteri', value: scope.customer?.name }] : []),
             { label: text[request.mode].row, value: <span className="num">{`${chosen.name} · ${maskAccountNumber(chosen.accountNumber)}`}</span> },
             ...(request.description ? [{ label: 'Açıklama', value: request.description }] : []),
             {
@@ -249,6 +312,12 @@ export function CashDialog({ open, onClose }: Props) {
             <p className={styles.reason}>
               <span aria-hidden="true">✕ </span>Gerçekleşmedi ·{' '}
               {result.failureReason ? failureReasonLabels[result.failureReason] : unknownFailureReasonLabel}
+            </p>
+          ) : null}
+          {intent.state === 'succeeded' ? (
+            <p className={styles.number}>
+              <span>Yeni bakiye</span>
+              {newBalance !== null && chosen ? <Money amount={newBalance} currency={chosen.currency} inline /> : <span>Güncelleniyor…</span>}
             </p>
           ) : null}
           {intent.state === 'failed' ? <p className={styles.muted}>Deneme işlem geçmişine kaydedildi; bakiye değişmedi.</p> : null}

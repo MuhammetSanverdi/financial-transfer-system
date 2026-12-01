@@ -10,13 +10,14 @@ import { toBusinessDate } from '../../lib/dates';
 import { saveBlob } from '../../lib/download';
 import { Button, ButtonLink } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
-import { IconDownload, IconSend } from '../../ui/icons';
+import { IconDeposit, IconDownload, IconSend, IconWithdraw } from '../../ui/icons';
 import { Panel } from '../../ui/Panel';
 import { Bone, Refreshing } from '../../ui/Skeleton';
 import { useToast } from '../../ui/Toast';
 import { useWide } from '../../ui/usePhone';
 import { AccountCard, AccountCardSkeleton } from '../accounts/AccountCard';
 import { LoadError } from '../accounts/states';
+import { useCashDesk } from '../cash/CashDesk';
 import { useSendMoney } from '../transfer/SendMoney';
 import { DayGroupedList, DayGroupedListSkeleton } from './DayGroupedList';
 import { HistoryControls } from './HistoryControls';
@@ -76,6 +77,7 @@ function Filled({ id, account: a, isCustomer }: { id: string; account: Account |
   const toast = useToast();
   const wide = useWide();
   const { openSendMoney } = useSendMoney();
+  const { openCash } = useCashDesk();
   const [params, setParams] = useSearchParams();
   const [exporting, setExporting] = useState(false);
   const filter = readFilter(params);
@@ -157,6 +159,18 @@ function Filled({ id, account: a, isCustomer }: { id: string; account: Account |
                 <IconSend />
                 Para gönder
               </Button>
+            ) : null}
+            {(!a || a.status === 'Active') && isCustomer ? (
+              <>
+                <Button size="lg" aria-haspopup="dialog" disabled={!a} onClick={() => openCash({ accountId: id, mode: 'deposit' })}>
+                  <IconDeposit />
+                  Para yatır
+                </Button>
+                <Button size="lg" aria-haspopup="dialog" disabled={!a} onClick={() => openCash({ accountId: id, mode: 'withdrawal' })}>
+                  <IconWithdraw />
+                  Para çek
+                </Button>
+              </>
             ) : null}
             {isCustomer ? (
               <ButtonLink to={`/raporlar?hesap=${encodeURIComponent(id)}`} size="lg">

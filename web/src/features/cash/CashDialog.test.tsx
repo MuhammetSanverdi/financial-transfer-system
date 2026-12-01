@@ -131,3 +131,120 @@ describe('CashDialog', () => {
     expect(confirm).toHaveTextContent('Vadesiz TL');
   });
 });
+
+describe('CashDialog (customer)', () => {
+  const usd = account({ id: 'm3', name: 'Dolar', accountNumber: '1000200030000333', currency: 'USD', balance: 50 });
+  const small = account({ id: 'm1', name: 'Küçük TL', accountNumber: '1000200030000111', balance: 10 });
+  const big = account({ id: 'm2', name: 'Ana TL', accountNumber: '1000200030000222', balance: 900 });
+  const closed = account({ id: 'm4', name: 'Kapalı', accountNumber: '1000200030000444', status: 'Passive' });
+  let fetchMock: ReturnType<typeof vi.fn>;
+  let mine: unknown[];
+
+  const posts = () => fetchMock.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'POST');
+  const myAccountCalls = () => fetchMock.mock.calls.filter((c) => c[0] === '/api/accounts/me').length;
+
+  beforeEach(() => {
+    mine = [usd, small, closed, big];
+    fetchMock = vi.fn((input: string, init?: RequestInit) =>
+      routeFetch({
+        'GET /api/accounts/me': json({ data: mine }),
+        'GET /api/accounts/m2': json({ data: big }),
+        'GET /api/accounts/m2/transactions': json({ data: historyPage([]) }),
+        'GET /api/accounts/m1/transactions': json({ data: historyPage([]) }),
+        'GET /api/accounts/m3/transactions': json({ data: historyPage([]) }),
+        'GET /api/reports/summary': json({ status: 500, title: 'x' }, 500),
+        'POST /api/transactions/deposits': () => {
+          mine = [usd, small, closed, { ...big, balance: 1150 }];
+          return json({ data: result({ type: 'Deposit', amount: 250 }) }, 201);
+        },
+        'POST /api/transactions/withdrawals': json(
+          { status: 422, code: 'businessRule', title: 'x', data: result({ status: 'Failed', failureReason: 'InsufficientFunds', completedAt: null }) },
+          422,
+        ),
+      })(input, init),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    signIn('Customer');
+  });
+  afterEach(() => {
+    session.clear();
+    vi.unstubAllGlobals();
+  });
+
+  async function openFromAccountPage(action: 'Para yatır' | 'Para çek') {
+    const user = userEvent.setup();
+    renderApp('/hesaplar/m2');
+    const button = await screen.findByRole('button', { name: action });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    return { user, dialog: await screen.findByRole('dialog', { name: 'Para yatır / çek' }) };
+  }
+
+  it('CashDialog_Customer_OffersOwnActiveAccountsWithoutCustomerPicker', async () => {
+    const user = userEvent.setup();
+    renderApp('/');
+    const actions = await screen.findByRole('navigation', { name: 'Hızlı işlemler' });
+    await user.click(within(actions).getByRole('button', { name: 'Yatır / Çek' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Para yatır / çek' });
+
+    expect(within(dialog).queryByRole('combobox', { name: 'Müşteri' })).not.toBeInTheDocument();
+    const accountBox = within(dialog).getByRole('combobox', { name: 'Hesap' });
+    await waitFor(() => expect(accountBox).toBeEnabled());
+    await user.click(accountBox);
+    // Active only, sorted: TL by balance, then USD.
+    const names = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(names).toHaveLength(3);
+    expect(names[0]).toContain('Ana TL');
+    expect(names[1]).toContain('Küçük TL');
+    expect(names[2]).toContain('Dolar');
+  });
+
+  it('CashDialog_FromAccountPage_PreselectsAccountAndMode', async () => {
+    const { dialog } = await openFromAccountPage('Para çek');
+
+    expect(within(dialog).getByRole('button', { name: 'Para çek' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Hesap' })).toHaveTextContent('Ana TL'));
+  });
+
+  it('CashDialog_CustomerDeposit_RefetchesBalancesAndShowsNewBalance', async () => {
+    const { user, dialog } = await openFromAccountPage('Para yatır');
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Hesap' })).toHaveTextContent('Ana TL'));
+    await user.type(within(dialog).getByLabelText('Tutar'), '250');
+    await user.click(within(dialog).getByRole('button', { name: 'Devam et' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Para yatırmayı onaylayın' });
+    expect(confirm).not.toHaveTextContent('Müşteri');
+    const before = myAccountCalls();
+    await user.click(within(confirm).getByRole('button', { name: 'Onayla ve gönder' }));
+
+    const done = await screen.findByRole('alertdialog', { name: 'Para yatırıldı' });
+    expect(JSON.parse(posts()[0][1].body as string)).toEqual({ accountId: 'm2', amount: 250, description: null });
+    await waitFor(() => expect(done).toHaveTextContent(/Yeni bakiye\s*1\.150,00/));
+    expect(myAccountCalls()).toBeGreaterThan(before);
+  });
+
+  it('CashDialog_CustomerWithdraw422_ShowsInsufficientFunds', async () => {
+    const { user, dialog } = await openFromAccountPage('Para çek');
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Hesap' })).toHaveTextContent('Ana TL'));
+    await user.type(within(dialog).getByLabelText('Tutar'), '5000');
+    await user.click(within(dialog).getByRole('button', { name: 'Devam et' }));
+    const confirm = await screen.findByRole('alertdialog', { name: 'Para çekmeyi onaylayın' });
+    await user.click(within(confirm).getByRole('button', { name: 'Onayla ve gönder' }));
+
+    expect(await screen.findByRole('alertdialog', { name: 'Para çekme gerçekleşmedi' })).toHaveTextContent('yetersiz bakiye');
+    expect(posts()[0][0]).toBe('/api/transactions/withdrawals');
+  });
+
+  it('CashDialog_PassiveAccountPage_HasNoCashActions', async () => {
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/accounts/m4': json({ data: closed }),
+        'GET /api/accounts/m4/transactions': json({ data: historyPage([]) }),
+      }),
+    );
+    renderApp('/hesaplar/m4');
+    expect(await screen.findByRole('button', { name: 'CSV indir' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'CSV indir' })).toBeEnabled());
+    expect(screen.queryByRole('button', { name: 'Para yatır' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Para çek' })).not.toBeInTheDocument();
+  });
+});

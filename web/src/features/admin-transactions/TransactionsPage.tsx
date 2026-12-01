@@ -6,7 +6,7 @@ import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { IconCash } from '../../ui/icons';
 import { usePhone } from '../../ui/usePhone';
-import { CashDialog } from '../admin-cash/CashDialog';
+import { CashDialog } from '../cash/CashDialog';
 import { Refreshing } from '../../ui/Skeleton';
 import { LoadError } from '../accounts/states';
 import { DayGroupedList, DayGroupedListSkeleton } from '../history/DayGroupedList';
@@ -113,7 +113,7 @@ export function TransactionsPage() {
         />
         {body}
       </section>
-      <CashDialog open={cashOpen} onClose={() => setCashOpen(false)} />
+      <CashDialog variant="admin" open={cashOpen}onClose={() => setCashOpen(false)} />
     </div>
   );
 }
