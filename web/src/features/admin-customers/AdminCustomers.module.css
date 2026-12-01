@@ -83,14 +83,9 @@
   gap: 8px;
 }
 
-/* customer list: the name link's ::after covers the row */
+/* customer list: the whole row opens the customer (openRowLink) */
 .linkRow {
-  position: relative;
-}
-.linkRow .name::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+  cursor: pointer;
 }
 .linkRow:has(.name:focus-visible) {
   outline: 2px solid var(--accent);

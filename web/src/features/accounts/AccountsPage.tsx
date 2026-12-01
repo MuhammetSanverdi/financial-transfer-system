@@ -8,6 +8,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { Money } from '../../ui/Money';
 import { IconChevron, IconRight } from '../../ui/icons';
 import { Panel } from '../../ui/Panel';
+import { openRowLink } from '../../ui/rowLink';
 import { Bone, SkeletonRegion } from '../../ui/Skeleton';
 import { LoadError, NoAccounts } from './states';
 import { AccountNumber } from './AccountNumber';
@@ -40,9 +41,9 @@ function AccountsTable({ children }: { children: ReactNode }) {
 function AccountRow({ account: a }: { account: Account }) {
   const passive = a.status !== 'Active';
   return (
-    <tr className={[styles.row, stack.row, passive ? styles.passive : ''].filter(Boolean).join(' ')}>
+    <tr className={[styles.row, stack.row, passive ? styles.passive : ''].filter(Boolean).join(' ')} onClick={openRowLink}>
       <td className={`${stack.lead} ${stack.tall}`}>
-        {/* Stretched over the row by CSS: the whole row opens the account. */}
+        {/* The whole row opens the account (openRowLink). */}
         <Link to={`/hesaplar/${a.id}`} className={styles.name}>
           {a.name}
         </Link>

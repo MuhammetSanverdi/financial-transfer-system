@@ -135,9 +135,9 @@
   border-bottom: 0;
 }
 
-/* the title link's ::after covers the row */
+/* the whole row opens the transaction (openRowLink) */
 .row {
-  position: relative;
+  cursor: pointer;
 }
 .row:hover td {
   background: color-mix(in srgb, var(--ink) 2%, transparent);
@@ -150,11 +150,6 @@
   color: var(--ink);
   font-weight: 600;
   text-decoration: none;
-}
-.title::after {
-  content: '';
-  position: absolute;
-  inset: 0;
 }
 .title:focus-visible {
   outline: none;

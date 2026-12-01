@@ -3,6 +3,7 @@ import type { HistoryItem } from '../../api/queries';
 import { dayLabel, formatDateTime, formatTime } from '../../lib/dates';
 import { Bone, SkeletonRegion } from '../../ui/Skeleton';
 import { StatusText } from '../../ui/StatusText';
+import { openRowLink } from '../../ui/rowLink';
 import { TxIcon } from '../history/DayGroupedList';
 import { groupByDay } from '../history/dayGroups';
 import { TransactionAmount, TransactionLink } from '../history/TransactionParts';
@@ -112,13 +113,13 @@ export function AdminTable({ items, grouped, sortedBy, dir }: Props) {
                 </tr>
               ) : null}
               {g.items.map((t) => (
-                <tr key={t.transactionId} className={styles.row} data-failed={t.status === 'Failed' || undefined}>
+                <tr key={t.transactionId} className={styles.row} data-failed={t.status === 'Failed' || undefined} onClick={openRowLink}>
                   <td className={`${styles.time} num`}>{grouped ? formatTime(t.createdAt) : formatDateTime(t.createdAt)}</td>
                   <td>
                     <div className={styles.what}>
                       <TxIcon item={t} />
                       <div className={styles.whatText}>
-                        {/* Stretched over the row by CSS, so the row is one link without onClick on <tr>. */}
+                        {/* The whole row opens the transaction (openRowLink); keyboard users use this link. */}
                         <TransactionLink item={t} className={styles.title} />
                         <span className={`${styles.flow} num`}>{parties(t)}</span>
                       </div>

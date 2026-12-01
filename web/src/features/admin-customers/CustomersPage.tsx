@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CUSTOMER_PAGE_SIZE, useCustomers } from '../../api/queries';
 import { formatDay } from '../../lib/dates';
 import { Button } from '../../ui/Button';
+import { openRowLink } from '../../ui/rowLink';
 import { EmptyState } from '../../ui/EmptyState';
 import { Field } from '../../ui/Field';
 import { Panel } from '../../ui/Panel';
@@ -118,9 +119,9 @@ export function CustomersPage() {
       <Refreshing active={customers.isPlaceholderData} resultKey={`${q}|${pageNumber}`}>
         <CustomersTable>
           {data?.items.map((c) => (
-            <tr key={c.id} className={`${styles.linkRow} ${stack.row}`}>
+            <tr key={c.id} className={`${styles.linkRow} ${stack.row}`} onClick={openRowLink}>
               <td className={stack.lead}>
-                {/* Stretched over the row by CSS: the whole row opens the customer. */}
+                {/* The whole row opens the customer (openRowLink). */}
                 <Link to={`/yonetim/musteriler/${c.id}`} className={styles.name}>
                   {c.fullName}
                 </Link>

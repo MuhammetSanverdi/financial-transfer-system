@@ -39,9 +39,9 @@
 .table .right {
   text-align: right;
 }
-/* the name link's ::after covers the row; the copy button stays above it */
+/* the whole row opens the account (openRowLink) */
 .row {
-  position: relative;
+  cursor: pointer;
 }
 .row:has(.name:focus-visible) {
   outline: 2px solid var(--accent);
@@ -52,11 +52,6 @@
   font-weight: 600;
   text-decoration: none;
 }
-.name::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
 .name:focus-visible {
   outline: none;
 }
@@ -66,10 +61,6 @@
   gap: 4px;
   color: var(--muted);
   font-size: 12px;
-}
-.subline button {
-  position: relative;
-  z-index: 1;
 }
 .table .chevron {
   width: 36px;

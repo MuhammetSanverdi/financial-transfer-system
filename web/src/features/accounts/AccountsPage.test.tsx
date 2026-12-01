@@ -52,6 +52,36 @@ describe('AccountsPage', () => {
     expect(await screen.findByText('Hesap numarası kopyalandı')).toBeInTheDocument();
   });
 
+  it('AccountsPage_ClickOnRow_OpensThatRowsAccount', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        routeFetch({
+          'GET /api/accounts/me': json({
+            data: [account(), account({ id: 'a2', name: 'Eski', status: 'Passive', accountNumber: '1000200030009999' })],
+          }),
+        }),
+      ),
+    );
+    const router = renderApp('/hesaplar');
+
+    // A click anywhere on the active row, not the last row's account (Safari bug with stretched links on <tr>).
+    const row = (await screen.findByRole('link', { name: 'Vadesiz TL' })).closest('tr')!;
+    await user.click(within(row).getByText('Aktif'));
+    expect(router.state.location.pathname).toBe('/hesaplar/a1');
+  });
+
+  it('AccountsPage_CopyInRow_DoesNotOpenAccount', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('fetch', vi.fn(routeFetch({ 'GET /api/accounts/me': json({ data: [account()] }) })));
+    const router = renderApp('/hesaplar');
+
+    const row = (await screen.findByRole('link', { name: 'Vadesiz TL' })).closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'Vadesiz TL hesap numarasını kopyala' }));
+    expect(router.state.location.pathname).toBe('/hesaplar');
+  });
+
   it('AccountsPage_ManyAccounts_ActiveSectionFirst_PassiveFoldedAndSorted', async () => {
     const user = userEvent.setup();
     const passive = Array.from({ length: 4 }, (_, i) =>
