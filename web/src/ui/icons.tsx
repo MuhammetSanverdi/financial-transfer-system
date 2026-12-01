@@ -203,7 +203,7 @@ export const IconPrint = ({ size = 18 }: IconProps) => (
 
 export const IconLogout = ({ size = 18 }: IconProps) => (
   <Svg size={size}>
-    <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />
+    <path d="M9 4H5v16h4M14 8l4 4-4 4M18 12H8" />
   </Svg>
 );
 
