@@ -5,6 +5,7 @@ import { apiFetch } from '../api/client';
 import { queryKeys, type Account } from '../api/queries';
 import { session } from '../api/session';
 import { SendMoneyProvider, useSendMoney } from '../features/transfer/SendMoney';
+import { ArrowLeftRight } from 'lucide-react';
 import { IconLogout } from '../ui/icons';
 import { isLink, itemKey, menuFor, pageTitle, passwordItem, type Menu, type MenuItem } from './menu';
 import { TabBar } from './TabBar';
@@ -129,7 +130,7 @@ export function Shell() {
           <nav className={`${styles.side} ${styles.glass} no-print`} aria-label="Ana gezinme">
             <div className={styles.brand}>
               <span className={styles.logo} aria-hidden="true">
-                FT
+                <ArrowLeftRight size={18} strokeWidth={2.2} />
               </span>
               <span className={styles.brandText}>
                 FinancialTransfer

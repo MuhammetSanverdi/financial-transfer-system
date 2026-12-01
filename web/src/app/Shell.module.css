@@ -39,7 +39,14 @@
   padding: 2px 12px 4px;
 }
 .logo {
-  display: none;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 .brandText {
   display: flex;
@@ -241,14 +248,9 @@
     padding: 0 0 6px;
   }
   .logo {
-    display: grid;
-    place-items: center;
     width: 40px;
     height: 40px;
     border-radius: 10px;
-    background: var(--surface3);
-    font-size: 14px;
-    font-weight: 700;
   }
   .brandText,
   .group,
@@ -321,7 +323,9 @@
     padding: 2px 12px 4px;
   }
   .logo {
-    display: none;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
   }
   .brandText,
   .group,
