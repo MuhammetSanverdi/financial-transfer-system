@@ -103,10 +103,11 @@ public sealed class AuthController : ApiControllerBase
     private void DeleteRefreshCookie() => Response.Cookies.Delete(RefreshCookieName, CreateCookieOptions(null));
 
     // Path-scoped so the browser sends the token only to the auth endpoints; Strict + HttpOnly against CSRF/XSS theft.
-    private static CookieOptions CreateCookieOptions(DateTime? expiresAt) => new()
+    // Secure follows the scheme (behind nginx via X-Forwarded-Proto): Safari drops Secure cookies on http://localhost.
+    private CookieOptions CreateCookieOptions(DateTime? expiresAt) => new()
     {
         HttpOnly = true,
-        Secure = true,
+        Secure = Request.IsHttps,
         SameSite = SameSiteMode.Strict,
         Path = RefreshCookiePath,
         Expires = expiresAt

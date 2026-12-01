@@ -10,7 +10,7 @@ namespace FinancialTransfer.IntegrationTests.Infrastructure;
 [Collection("Api")]
 public abstract class IntegrationTestBase(FinancialTransferApiFactory factory) : IAsyncLifetime
 {
-    // https: the refresh cookie is Secure, so it is only stored and sent over https.
+    // https, as in production: the refresh cookie is then Secure.
     protected HttpClient Client { get; } = factory.CreateClient(new WebApplicationFactoryClientOptions
     {
         BaseAddress = new Uri("https://localhost")

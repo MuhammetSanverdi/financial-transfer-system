@@ -63,6 +63,25 @@ public sealed class AuthTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Login_OverPlainHttp_SetsRefreshCookieWithoutSecure()
+    {
+        // Local docker serves http; a Secure cookie there is dropped by Safari and the session ends on reload.
+        using var http = Factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("http://localhost"),
+            HandleCookies = false
+        });
+
+        var response = await http.PostAsJsonAsync("/api/auth/login", new { email = AdminEmail, password = AdminPassword }, CancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var setCookie = response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith(AuthController.RefreshCookieName + "="));
+        setCookie.ShouldNotContain("secure", Case.Insensitive);
+        setCookie.ShouldContain("httponly", Case.Insensitive);
+        setCookie.ShouldContain("samesite=strict", Case.Insensitive);
+    }
+
+    [Fact]
     public async Task Login_WrongPassword_Returns401InvalidCredentials()
     {
         var response = await LoginAsync(AdminEmail, "Wrong123!");
