@@ -67,10 +67,10 @@ Open http://localhost:3000 and sign in with a demo customer or the admin (table 
 | Screen | Path | What it covers |
 |---|---|---|
 | Giriş / Şifre değiştir | `/giris`, `/sifre-degistir` | Sign-in; a customer created by the admin must change the temporary password first |
-| Özet | `/` | Balances per currency, last 30 days in/out, accounts, recent transactions |
-| Hesaplarım, hesap detayı | `/hesaplar`, `/hesaplar/:id` | Accounts, opening an account; history with filters, "load more" paging and CSV export |
+| Özet | `/` | Balances per currency, last 30 days in/out, quick actions (send, batch, deposit/withdraw, open account, reports), a scrollable row of accounts, recent transactions |
+| Hesaplarım, hesap detayı | `/hesaplar`, `/hesaplar/:id` | Active and passive accounts, opening an account; deposit and withdrawal on an active account; history with filters, "load more" paging and CSV export |
 | İşlem detayı | `/islemler/:transactionNumber` | One transaction with the caller's ledger lines |
-| Para gönder, Toplu transfer | modal, `/toplu-transfer` | "Para gönder" (menu, phone tab, overview and account pages) opens a modal: recipient lookup, confirm step, safe retry after a lost response. `/transfer` redirects to `/` with the modal open. Batch is all-or-nothing |
+| Para gönder, Toplu transfer | modal, `/toplu-transfer` | "Para gönder" (menu, phone tab, overview and account pages) opens a modal: recipient lookup with the customer's own same-currency accounts as shortcuts, confirm step, safe retry after a lost response. `/transfer` redirects to `/` with the modal open. Batch is all-or-nothing |
 | Raporlar | `/raporlar` | Account statement, daily/weekly/monthly totals, completed vs failed stats (admin: any scope) |
 | Yönetim | `/yonetim/musteriler`, `/yonetim/islemler` | Admin: customers and their accounts (create, edit, activate/passivate), all transactions, deposits and withdrawals |
 
@@ -94,7 +94,7 @@ port, set `ConnectionStrings__FinancialTransferDb`.
 dotnet test --solution FinancialTransfer.slnx
 ```
 
-299 tests: unit tests (domain rules, validators, handlers, decorators) and integration tests that run the API with
+301 tests: unit tests (domain rules, validators, handlers, decorators) and integration tests that run the API with
 `WebApplicationFactory` against a real PostgreSQL started by Testcontainers, so **Docker must be running**. The
 integration tests include the concurrency proofs (parallel withdrawals, cross transfers, idempotent retries, a
 deactivation racing deposits).
@@ -109,7 +109,7 @@ npm run e2e                               # Playwright against the running compo
 ```
 
 The end-to-end tests need `docker compose up -d --build` with the demo seed (use `E2E_BASE_URL=http://localhost:3100`
-with another `WEB_PORT`). They cover sign-in, transfers (success, insufficient funds, a lost response retried with the
+with another `WEB_PORT`). They cover sign-in, customer deposit and withdrawal, transfers (success, insufficient funds, a lost response retried with the
 same key without a second debit, double submit), history filters and paging, admin customer creation and account
 passivation, the session refresh, foreign URLs, amount input, a 390 px phone (WebKit) and axe accessibility checks.
 They share one client IP, so a run may wait out the auth rate limit (10/min) once.

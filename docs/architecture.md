@@ -450,8 +450,10 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
 - Access token: JWT (HS256, 15 min) with short claims `sub`, `email`, `role`, `customer_id`, `pwd_change`.
   JwtBearer runs with `MapInboundClaims = false` and `NameClaimType = sub`, `RoleClaimType = role`, so the claim
   names are the same at issue time, in `CurrentUserService` and in `[Authorize(Roles/Policy)]`.
-- Refresh token: 512 random bits, sent only in the `ft_refresh` cookie (HttpOnly, Secure, SameSite=Strict,
-  Path=`/api/auth`), stored only as a SHA-256 hash. Rejected: refresh token in the JSON body / localStorage
+- Refresh token: 512 random bits, sent only in the `ft_refresh` cookie (HttpOnly, SameSite=Strict,
+  Path=`/api/auth`), stored only as a SHA-256 hash. `Secure` follows the request scheme (`Request.IsHttps`): behind a
+  TLS-terminating nginx, `X-Forwarded-Proto: https` from the one trusted proxy makes it Secure; the local compose stack
+  serves plain `http://localhost`, where Safari drops a Secure cookie and every reload signed the user out. Rejected: refresh token in the JSON body / localStorage
   (readable by XSS). A fast hash is enough because the token is random, not a password.
 - Rotation: each refresh revokes the presented token (`ReplacedByTokenHash`) and issues a new one. Presenting
   a *rotated* token again (`ReplacedByTokenHash` set) is treated as theft and revokes every token of the user.
@@ -534,9 +536,11 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   page, and the old `/transfer?from=<id>` redirects to `/` with the modal open. The modal and its intent live in a
   `SendMoneyProvider` in the app shell, so closing the modal after a lost response (a toast says the outcome is unknown)
   keeps the key, and reopening it with the same body, on any page, resends under that key. A 201, 422 or 409 gives a
-  fresh form next time. The modal cannot be closed while a request is in flight. The cash dialog keeps the account it confirmed, so the confirm step stays even if the
-  account leaves the active list during a retry.
-- **Layout.** Three shell modes: under 600 px a top bar and a bottom tab bar (the centre "Gönder" opens the modal),
+  fresh form next time. The modal cannot be closed while a request is in flight. The cash dialog (`features/cash/CashDialog`) serves the admin desk (customer picker) and customers (own
+  active accounts, opened from an account page or the overview with the account and mode preselected); like the send
+  modal it lives in a shell-level provider, so an unknown outcome keeps its key. It keeps the account it confirmed, so
+  the confirm step stays even if the account leaves the active list during a retry.
+- **Layout.** Three shell modes: under 600 px a floating top bar (as on a laptop) and a bottom tab bar (the centre "Gönder" opens the modal),
   600–1023 px an icon rail, from 1024 px the full side menu; content is at most 1200 px wide. Histories are day-grouped
   lists (`DayGroupedList`, Istanbul days); cursor pages are appended to one flat list before grouping, so a day cut by a
   page boundary stays one group. The account page shows a day's closing balance (`balanceAfter` of its latest completed
