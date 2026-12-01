@@ -580,3 +580,98 @@ describe('SendMoney', () => {
     expect(within(reopened).getByLabelText('Açıklama (isteğe bağlı)')).toHaveValue('Kira');
   });
 });
+
+describe('SendMoney own accounts', () => {
+  const small = account({ id: 'a3', name: 'Birikim', accountNumber: '1000200030005551', balance: 20 });
+  const big = account({ id: 'a4', name: 'Kasa', accountNumber: '1000200030007771', balance: 500 });
+  const closed = account({ id: 'a5', name: 'Kapalı TL', accountNumber: '1000200030006666', status: 'Passive' });
+  let fetchMock: ReturnType<typeof vi.fn>;
+  const posts = () => fetchMock.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'POST');
+
+  function setup(mine: unknown[]) {
+    fetchMock = vi.fn(
+      routeFetch({
+        ...pageRoutes,
+        'GET /api/accounts/me': json({ data: mine }),
+        'GET /api/accounts/a3/transactions': json({ data: historyPage([]) }),
+        'GET /api/accounts/a4/transactions': json({ data: historyPage([]) }),
+        'GET /api/accounts/lookup': json({ data: { ...found, accountNumber: small.accountNumber, maskedHolderName: 'A*** Y***' } }),
+        'POST /api/transactions/transfers': json({ data: result() }, 201),
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    signIn('Customer');
+  }
+  afterEach(() => {
+    session.clear();
+    vi.unstubAllGlobals();
+  });
+
+  async function open(user: User) {
+    renderApp('/raporlar');
+    await user.click(within(screen.getByRole('navigation', { name: 'Ana gezinme' })).getByRole('button', { name: 'Para gönder' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Para gönder' });
+    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: 'Gönderen hesap' })).toBeEnabled());
+    return dialog;
+  }
+
+  async function pickSource(user: User, dialog: HTMLElement, name: RegExp) {
+    await user.click(within(dialog).getByRole('combobox', { name: 'Gönderen hesap' }));
+    await user.click(screen.getByRole('option', { name }));
+  }
+
+  it('SendMoney_OwnAccounts_ShowsOtherActiveSameCurrencySorted', async () => {
+    const user = userEvent.setup();
+    setup([tl, usd, small, closed, big]);
+    const dialog = await open(user);
+    // No source yet: nothing to match.
+    expect(within(dialog).queryByRole('group', { name: 'Hesaplarım' })).not.toBeInTheDocument();
+
+    await pickSource(user, dialog, /Vadesiz TL/);
+    const own = within(dialog).getByRole('group', { name: 'Hesaplarım' });
+    const chips = within(own).getAllByRole('button');
+    expect(chips.map((c) => c.textContent)).toEqual(['Kasa •••• 7771', 'Birikim •••• 5551']);
+    expect(chips[0]).toHaveAttribute('aria-pressed', 'false');
+
+    // Another source: the list follows and never offers the source itself.
+    await pickSource(user, dialog, /Birikim/);
+    expect(within(within(dialog).getByRole('group', { name: 'Hesaplarım' })).getAllByRole('button').map((c) => c.textContent)).toEqual([
+      'Vadesiz TL •••• 4821',
+      'Kasa •••• 7771',
+    ]);
+  });
+
+  it('SendMoney_OwnAccounts_HiddenWhenNoOtherSameCurrency', async () => {
+    const user = userEvent.setup();
+    setup([tl, usd, closed]);
+    const dialog = await open(user);
+    await pickSource(user, dialog, /Vadesiz TL/);
+    expect(within(dialog).queryByRole('group', { name: 'Hesaplarım' })).not.toBeInTheDocument();
+    await pickSource(user, dialog, /Dolar/);
+    expect(within(dialog).queryByRole('group', { name: 'Hesaplarım' })).not.toBeInTheDocument();
+  });
+
+  it('SendMoney_OwnAccounts_PickFillsRecipientAndSendsIt', async () => {
+    const user = userEvent.setup();
+    setup([tl, small]);
+    const dialog = await open(user);
+    await pickSource(user, dialog, /Vadesiz TL/);
+    const chip = within(within(dialog).getByRole('group', { name: 'Hesaplarım' })).getByRole('button', { name: /Birikim/ });
+    await user.click(chip);
+
+    expect(within(dialog).getByLabelText('Alıcı hesap numarası')).toHaveValue('1000 2000 3000 5551');
+    expect(chip).toHaveAttribute('aria-pressed', 'true');
+    expect(await within(dialog).findByText(/A\*\*\* Y\*\*\*/)).toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Tutar'), '100');
+    await user.click(within(dialog).getByRole('button', { name: 'Devam et' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Onayla ve gönder' }));
+
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(JSON.parse(posts()[0][1].body as string)).toEqual({
+      sourceAccountId: 'a1',
+      targetAccountNumber: '1000200030005551',
+      amount: 100,
+      description: null,
+    });
+  });
+});

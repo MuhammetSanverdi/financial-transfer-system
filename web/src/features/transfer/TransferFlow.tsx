@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { ApiError } from '../../api/errors';
 import { useAccountLookup, type Account, type AccountLookup } from '../../api/queries';
+import { sortAccounts } from '../../lib/accounts';
 import { groupAccountNumber, isValidAccountNumber, maskAccountNumber } from '../../lib/accountNumber';
 import { formatDateTime } from '../../lib/dates';
 import { currencyLabels, currencyNames, failureReasonLabels, unknownFailureReasonLabel } from '../../lib/labels';
@@ -201,6 +202,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, draft, setDraf
             placeholder="#### #### #### ####"
           />
           <TargetPreview lookup={lookup} lookupNumber={lookupNumber} target={target} source={source} />
+          <OwnAccounts accounts={accounts} source={source} target={target} onPick={changeTarget} />
         </div>
         <div className={styles.targetField}>
           <Field
@@ -352,6 +354,42 @@ export function TransferFlow({ accounts, initialSourceId, intent, draft, setDraf
         ) : null}
       </div>
     </StepModal>
+  );
+}
+
+/** "Hesaplarım": the customer's other active accounts in the source's currency, one tap fills the recipient. */
+function OwnAccounts({
+  accounts,
+  source,
+  target,
+  onPick,
+}: {
+  accounts: Account[];
+  source: Account | undefined;
+  target: string;
+  onPick: (accountNumber: string) => void;
+}) {
+  const labelId = useId();
+  if (!source) return null;
+  const others = sortAccounts(accounts.filter((a) => a.id !== source.id && a.currency === source.currency && a.status === 'Active'));
+  if (others.length === 0) return null;
+  return (
+    <div className={styles.own} role="group" aria-labelledby={labelId}>
+      <span id={labelId} className={styles.ownLabel}>
+        Hesaplarım
+      </span>
+      {others.map((a) => (
+        <button
+          key={a.id}
+          type="button"
+          className={styles.ownChip}
+          aria-pressed={target === a.accountNumber}
+          onClick={() => onPick(a.accountNumber)}
+        >
+          {a.name} <span className="num">{maskAccountNumber(a.accountNumber)}</span>
+        </button>
+      ))}
+    </div>
   );
 }
 
