@@ -185,7 +185,9 @@ curl "http://localhost:8080/api/accounts/$ACCOUNT_ID/transactions?sortBy=Created
         "description": "Dinner",
         "failureReason": null,
         "createdAt": "2026-11-30T17:53:55.247767Z",
-        "completedAt": "2026-11-30T17:53:55.252318Z"
+        "completedAt": "2026-11-30T17:53:55.252318Z",
+        "sourceAccountNumber": null,
+        "targetAccountNumber": null
       }
     ],
     "nextCursor": "eyJTb3J0QnkiOjEsIlNvcnREaXJlY3Rpb24iOjIs...",
@@ -197,6 +199,10 @@ curl "http://localhost:8080/api/accounts/$ACCOUNT_ID/transactions?sortBy=Created
   "errors": null
 }
 ```
+
+In an account's history, `direction`, `balanceAfter` and `counterpartyAccountNumber` are relative to that account and
+`sourceAccountNumber`/`targetAccountNumber` are null. `GET /api/transactions` has no account perspective: there the
+first three are null and both account numbers are filled (a deposit has no source, a withdrawal no target).
 
 Pass `nextCursor` back unchanged with the **same filters and sort** to get the next page; stop when `hasMore` is
 false. The cursor is opaque; a malformed cursor or one from another sort returns 400. New transactions arriving

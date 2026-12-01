@@ -290,6 +290,29 @@ public sealed class HistoryTests(FinancialTransferApiFactory factory) : MoneyTes
     }
 
     [Fact]
+    public async Task AdminTransactions_ShowBothParties_AccountHistoryDoesNot()
+    {
+        var source = await CreateCustomerWithAccountAsync("ada@test.local", "12345678901");
+        var target = await CreateCustomerWithAccountAsync("bob@test.local", "10987654321");
+        await FundAsync(source.Id, 1000m);
+        await SignInAsCustomerAsync("ada@test.local");
+        (await TransferAsync(source.Id, target.Number, 100m)).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        await LoginAsAdminAsync();
+        var items = (await GetPageAsync("/api/transactions")).GetProperty("items").EnumerateArray().ToList();
+        var transfer = items.Single(i => i.GetProperty("type").GetString() == "Transfer");
+        transfer.GetProperty("sourceAccountNumber").GetString().ShouldBe(source.Number);
+        transfer.GetProperty("targetAccountNumber").GetString().ShouldBe(target.Number);
+        var deposit = items.Single(i => i.GetProperty("type").GetString() == "Deposit");
+        deposit.GetProperty("sourceAccountNumber").ValueKind.ShouldBe(JsonValueKind.Null);
+        deposit.GetProperty("targetAccountNumber").GetString().ShouldBe(source.Number);
+
+        var history = (await GetPageAsync($"/api/accounts/{source.Id}/transactions")).GetProperty("items").EnumerateArray().ToList();
+        history.ShouldAllBe(i => i.GetProperty("sourceAccountNumber").ValueKind == JsonValueKind.Null
+            && i.GetProperty("targetAccountNumber").ValueKind == JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task Export_ReturnsCsvWithHeaderAndAllMatchingRows()
     {
         var account = await CreateCustomerWithAccountAsync("ada@test.local", "12345678901");

@@ -18,7 +18,8 @@ public sealed class TransactionCsvWriterTests
     public async Task WriteAsync_Description_IsNeutralizedAgainstFormulaInjection(string description, string expected)
     {
         var row = new TransactionHistoryItemResponse(Guid.NewGuid(), "TX1", TransactionType.Transfer, TransactionStatus.Completed,
-            EntryDirection.Credit, 10m, Currency.TRY, 10m, "ACC", description, null, new DateTime(2026, 11, 30, 0, 0, 0, DateTimeKind.Utc), null);
+            EntryDirection.Credit, 10m, Currency.TRY, 10m, "ACC", description, null, new DateTime(2026, 11, 30, 0, 0, 0, DateTimeKind.Utc), null,
+            null, null);
         using var stream = new MemoryStream();
 
         await TransactionCsvWriter.WriteAsync(stream, ToAsync(row), TestContext.Current.CancellationToken);

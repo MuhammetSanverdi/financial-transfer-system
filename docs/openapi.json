@@ -2907,7 +2907,9 @@
           "description",
           "failureReason",
           "createdAt",
-          "completedAt"
+          "completedAt",
+          "sourceAccountNumber",
+          "targetAccountNumber"
         ],
         "type": "object",
         "properties": {
@@ -2980,6 +2982,18 @@
               "string"
             ],
             "format": "date-time"
+          },
+          "sourceAccountNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetAccountNumber": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

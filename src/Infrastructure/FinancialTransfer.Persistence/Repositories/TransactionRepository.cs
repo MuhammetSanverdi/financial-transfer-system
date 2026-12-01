@@ -48,7 +48,7 @@ public sealed class TransactionRepository(FinancialTransferDbContext context) : 
                 a.CustomerId == id && (a.Id == t.SourceAccountId || a.Id == t.TargetAccountId)));
         }
 
-        // No account perspective here, so no direction, balance or counterparty.
+        // No account perspective here, so no direction, balance or counterparty; both parties instead.
         var rows = transactions.Select(t => new HistoryRow
         {
             Id = t.Id,
@@ -60,7 +60,9 @@ public sealed class TransactionRepository(FinancialTransferDbContext context) : 
             Description = t.Description,
             FailureReason = t.FailureReason,
             CreatedAt = t.CreatedAt,
-            CompletedAt = t.CompletedAt
+            CompletedAt = t.CompletedAt,
+            SourceAccountNumber = context.Accounts.Where(a => a.Id == t.SourceAccountId).Select(a => a.AccountNumber).FirstOrDefault(),
+            TargetAccountNumber = context.Accounts.Where(a => a.Id == t.TargetAccountId).Select(a => a.AccountNumber).FirstOrDefault()
         });
 
         var page = await Sort(After(Filter(rows, filter, fromUtc, toUtc), cursor), filter).Take(filter.PageSize + 1).ToListAsync(cancellationToken);
@@ -189,7 +191,7 @@ public sealed class TransactionRepository(FinancialTransferDbContext context) : 
 
     private static TransactionHistoryItemResponse ToResponse(HistoryRow r) =>
         new(r.Id, r.TransactionNumber, r.Type, r.Status, r.Direction, r.Amount, r.Currency, r.BalanceAfter, r.CounterpartyAccountNumber,
-            r.Description, r.FailureReason, r.CreatedAt, r.CompletedAt);
+            r.Description, r.FailureReason, r.CreatedAt, r.CompletedAt, r.SourceAccountNumber, r.TargetAccountNumber);
 
     // Member-init shape so EF can sort and UNION it before mapping to the response record.
     private sealed class HistoryRow
@@ -207,5 +209,7 @@ public sealed class TransactionRepository(FinancialTransferDbContext context) : 
         public TransactionFailureReason? FailureReason { get; init; }
         public DateTime CreatedAt { get; init; }
         public DateTime? CompletedAt { get; init; }
+        public string? SourceAccountNumber { get; init; }
+        public string? TargetAccountNumber { get; init; }
     }
 }
