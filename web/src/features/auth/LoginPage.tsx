@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { apiFetch } from '../../api/client';
-import { ApiError } from '../../api/errors';
+import { ApiError, errorText } from '../../api/errors';
 import { session } from '../../api/session';
 import type { components } from '../../api/schema';
 import { roleHome, safeNext } from '../../app/nextPath';
@@ -15,10 +15,20 @@ type LoginCommandResponse = components['schemas']['LoginCommandResponse'];
 type FieldErrors = { email?: string; password?: string };
 
 function messageFor(error: unknown): string {
-  if (!(error instanceof ApiError)) return 'Beklenmeyen bir hata oluştu.';
-  if (error.status === 401) return 'E-posta veya şifre hatalı.';
-  if (error.status === 429) return 'Çok fazla deneme. Biraz sonra tekrar deneyin.';
-  return error.title;
+  if (error instanceof ApiError && error.status === 401) return 'E-posta veya şifre hatalı.';
+  if (error instanceof ApiError && error.status === 429) return 'Çok fazla deneme. Biraz sonra tekrar deneyin.';
+  return errorText(error);
+}
+
+// The API's field messages are English: known ones get Turkish text, anything else a per-field fallback.
+function emailMessage(text: string): string {
+  if (text === 'Email is required.') return 'E-posta adresinizi girin.';
+  if (text === 'Email is not a valid email address.') return 'Geçerli bir e-posta adresi girin.';
+  return 'E-posta adresini kontrol edin.';
+}
+
+function passwordMessage(text: string): string {
+  return text === 'Password is required.' ? 'Şifrenizi girin.' : 'Şifreyi kontrol edin.';
 }
 
 export function LoginPage() {
@@ -60,7 +70,10 @@ export function LoginPage() {
     } catch (error) {
       const fromServer = error instanceof ApiError && error.status === 400 ? error.errors : undefined;
       if (fromServer?.email || fromServer?.password) {
-        setFieldErrors({ email: fromServer.email?.[0], password: fromServer.password?.[0] });
+        setFieldErrors({
+          email: fromServer.email?.[0] && emailMessage(fromServer.email[0]),
+          password: fromServer.password?.[0] && passwordMessage(fromServer.password[0]),
+        });
       } else {
         setFormError(messageFor(error));
       }

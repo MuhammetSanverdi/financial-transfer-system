@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMyAccounts } from '../../api/queries';
-import { accountStatusLabels } from '../../lib/labels';
+import { accountStatusLabels, currencyNames } from '../../lib/labels';
 import { Button } from '../../ui/Button';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
@@ -46,7 +46,7 @@ export function AccountsPage() {
                     <AccountNumber accountNumber={a.accountNumber} accountName={a.name} />
                   </div>
                 </td>
-                <td className={styles.muted}>{a.currency}</td>
+                <td className={styles.muted}>{currencyNames[a.currency]}</td>
                 <td className={styles.muted}>{accountStatusLabels[a.status]}</td>
                 <td className={styles.right}>
                   <Money amount={a.balance} currency={a.currency} className={styles.balance} />

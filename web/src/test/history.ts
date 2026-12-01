@@ -15,6 +15,8 @@ export function historyItem(overrides: Partial<HistoryItem> = {}): HistoryItem {
     failureReason: null,
     createdAt: '2026-11-30T19:41:00Z',
     completedAt: '2026-11-30T19:41:00Z',
+    sourceAccountNumber: null,
+    targetAccountNumber: null,
     ...overrides,
   };
 }

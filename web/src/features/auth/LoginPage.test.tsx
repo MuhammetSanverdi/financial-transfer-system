@@ -42,6 +42,27 @@ describe('LoginPage', () => {
     expect(await screen.findByText('Çok fazla deneme. Biraz sonra tekrar deneyin.')).toHaveAttribute('role', 'alert');
   });
 
+  it('LoginPage_EnglishFieldError_ShownInTurkish', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ status: 400, title: 'Validation failed.', errors: { email: ['Email is not a valid email address.'] } }, 400),
+    );
+    renderApp('/giris');
+
+    await submit('demo1');
+
+    expect(await screen.findByText('Geçerli bir e-posta adresi girin.')).toBeInTheDocument();
+    expect(screen.queryByText(/valid email/)).not.toBeInTheDocument();
+  });
+
+  it('LoginPage_ServerError_ShowsTurkishText', async () => {
+    fetchMock.mockResolvedValueOnce(json({ status: 500, title: 'An unexpected error occurred.' }, 500));
+    renderApp('/giris');
+
+    await submit();
+
+    expect(await screen.findByText('Sunucuda bir sorun oluştu.')).toHaveAttribute('role', 'alert');
+  });
+
   it('LoginPage_Success_NavigatesToNext', async () => {
     fetchMock.mockResolvedValueOnce(json({ data: loginResponse('Customer') }));
     const router = renderApp('/giris?next=%2Fhesaplar');

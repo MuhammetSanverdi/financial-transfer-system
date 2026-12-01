@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { ApiError } from '../../api/errors';
+import { ApiError, errorText } from '../../api/errors';
 import { useSetAccountStatus, type Account } from '../../api/queries';
 import { maskAccountNumber } from '../../lib/accountNumber';
 import { Dialog } from '../../ui/Dialog';
@@ -32,7 +32,7 @@ export function AccountStatusDialog({ account, onClose }: Props) {
             toast.error('Kayıt başka biri tarafından değişti, yenileyin.');
             onClose();
           } else {
-            toast.error('Hesap durumu değiştirilemedi', { detail: error instanceof ApiError ? error.title : undefined });
+            toast.error('Hesap durumu değiştirilemedi', { detail: errorText(error) });
           }
         },
         onSettled: () => {

@@ -22,6 +22,13 @@ export function CustomersPage() {
   const [creating, setCreating] = useState(false);
   const customers = useCustomers(q, pageNumber);
 
+  // Back or the menu link changed `q`: show it, so the debounce below does not write the old text back.
+  const [syncedQ, setSyncedQ] = useState(q);
+  if (q !== syncedQ) {
+    setSyncedQ(q);
+    if (input.trim() !== q) setInput(q);
+  }
+
   // The URL follows the input after a pause, and a new search always starts on page 1.
   useEffect(() => {
     const next = input.trim();
@@ -43,6 +50,8 @@ export function CustomersPage() {
   const total = data?.totalCount ?? 0;
   const from = (pageNumber - 1) * CUSTOMER_PAGE_SIZE + 1;
   const to = Math.min(pageNumber * CUSTOMER_PAGE_SIZE, total);
+  // The empty state carries the only "Yeni müşteri" button then.
+  const noCustomers = customers.isSuccess && total === 0 && !q;
 
   let body;
   if (customers.isPending) body = <Loading />;
@@ -111,9 +120,11 @@ export function CustomersPage() {
           <h1 className={page.title}>Müşteriler</h1>
           {customers.isSuccess ? <p className={`${page.sub} num`}>{total} müşteri</p> : null}
         </div>
-        <Button variant="primary" onClick={() => setCreating(true)}>
-          Yeni müşteri
-        </Button>
+        {noCustomers ? null : (
+          <Button variant="primary" onClick={() => setCreating(true)}>
+            Yeni müşteri
+          </Button>
+        )}
       </div>
       <Panel padded={false}>
         <div className={styles.search}>

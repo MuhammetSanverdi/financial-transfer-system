@@ -110,13 +110,14 @@ describe('HistoryFilters', () => {
 
     expect(await screen.findByText('Bu filtrelerle işlem yok')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Durum' })).toHaveTextContent('Gerçekleşmedi');
-    expect(screen.getByRole('link', { name: 'Filtreleri temizle' })).toBeInTheDocument();
+    // One in the filter bar, one in the empty state.
+    const [inBar] = screen.getAllByRole('button', { name: 'Filtreleri temizle' });
 
-    await user.click(screen.getByRole('button', { name: 'Filtreleri temizle' }));
+    await user.click(inBar);
 
     expect(await screen.findByRole('link', { name: 'Giden transfer' })).toBeInTheDocument();
     expect(router.state.location.search).toBe('');
-    expect(screen.queryByRole('link', { name: 'Filtreleri temizle' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Filtreleri temizle' })).not.toBeInTheDocument();
   });
 
   it('HistoryFilters_ImpossibleDateInUrl_ShowsErrorAndDoesNotQuery', async () => {

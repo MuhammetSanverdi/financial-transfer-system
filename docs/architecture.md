@@ -524,13 +524,13 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   presenting a rotated token revokes the whole family. A rejected refresh clears the session and sends the user to
   `/giris?next=<path>` once; the auth endpoints themselves never trigger a refresh, so it cannot loop.
 - **Idempotency in the UI.** A money intent (`useMoneyIntent`) creates its `Idempotency-Key` with
-  `crypto.randomUUID()` when the confirm dialog opens and binds it to the parsed request body. A lost response or 5xx
+  `crypto.randomUUID()` when the confirm dialog opens and binds it to the parsed request body. A lost response, 5xx or 429
   keeps the dialog open with "Tekrar dene", which resends the same key and body, so the server replays the stored
   outcome (`Idempotency-Replayed: true`) instead of executing twice. Editing the form makes a new intent; a 201, 422 or
   409 ends it. The in-flight guard is a ref, so a double click or Enter + click in the same tick sends one request.
-  The review caught one hole: after an unknown outcome the page refetches balances, and the form was gated on the
-  query *status*, so a failed background refetch unmounted the form together with the intent's key; a retry would then
-  have used a new key. The form is now gated on the data being present, which a failed refetch keeps.
+  Money forms are gated on the accounts *data*, not the query status, so a failed background refetch cannot unmount
+  an intent and lose its key. The cash dialog keeps the account it confirmed, so the confirm step stays even if the
+  account leaves the active list during a retry.
 - **Tests.** Vitest + Testing Library for units and components; Playwright runs against the compose stack (desktop
   Chromium and a 390 px WebKit phone) and checks balances through the API, e.g. that the retry after an aborted
   response debits once. The tests keep one signed-in page per role and navigate client-side: a saved storage state

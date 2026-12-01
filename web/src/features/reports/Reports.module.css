@@ -204,7 +204,7 @@
   background: var(--flow-pos);
 }
 .bar[data-sign='neg'] {
-  background: #6b6e76;
+  background: var(--flow-neg);
 }
 .barCell[data-active] .bar {
   opacity: 0.7;

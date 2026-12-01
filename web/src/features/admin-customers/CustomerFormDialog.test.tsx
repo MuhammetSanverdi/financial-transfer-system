@@ -31,7 +31,9 @@ describe('CustomerFormDialog', () => {
   });
 
   async function fill(user: ReturnType<typeof userEvent.setup>, password = 'Gecici123!') {
-    await user.click(await screen.findByRole('button', { name: 'Yeni müşteri' }));
+    // The list is empty, so the empty state holds the only "Yeni müşteri" button.
+    await screen.findByText('Henüz müşteri yok.');
+    await user.click(screen.getByRole('button', { name: 'Yeni müşteri' }));
     const dialog = screen.getByRole('dialog', { name: 'Yeni müşteri' });
     await user.type(within(dialog).getByLabelText('Ad'), 'Ayşe');
     await user.type(within(dialog).getByLabelText('Soyad'), 'Yılmaz');

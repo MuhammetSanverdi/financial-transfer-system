@@ -1,24 +1,19 @@
 import { useState, type KeyboardEvent } from 'react';
-import { Link } from 'react-router';
-import { currencyLabels, type Currency } from '../../lib/labels';
+import { currencyLabels, transactionStatusLabels, transactionTypeLabels, type Currency } from '../../lib/labels';
 import { formatAmount, parseAmount } from '../../lib/money';
 import { Field } from '../../ui/Field';
 import { Select, type SelectOption } from '../../ui/Select';
-import { emptyFilter, writeFilter, type FilterErrors, type HistoryFilter } from './historyFilter';
+import { emptyFilter, STATUSES, TYPES, writeFilter, type FilterErrors, type HistoryFilter } from './historyFilter';
 import styles from './HistoryFilters.module.css';
 
 const typeOptions: SelectOption[] = [
   { value: '', label: 'Tümü' },
-  { value: 'Deposit', label: 'Para yatırma' },
-  { value: 'Withdrawal', label: 'Para çekme' },
-  { value: 'Transfer', label: 'Transfer' },
+  ...TYPES.map((t) => ({ value: t, label: transactionTypeLabels[t] })),
 ];
 
 const statusOptions: SelectOption[] = [
   { value: '', label: 'Tümü' },
-  { value: 'Pending', label: 'Beklemede' },
-  { value: 'Completed', label: 'Tamamlandı' },
-  { value: 'Failed', label: 'Gerçekleşmedi' },
+  ...STATUSES.map((s) => ({ value: s, label: transactionStatusLabels[s] })),
 ];
 
 const sortOptions: SelectOption[] = [
@@ -160,9 +155,10 @@ export function HistoryFilters({ filter, errors, currency, onChange }: Props) {
         />
       </div>
       {isDefault ? null : (
-        <Link to={{ search: '' }} className={styles.clear}>
+        // Through onChange, so the admin page keeps its customer scope.
+        <button type="button" className={styles.clear} onClick={() => onChange(emptyFilter)}>
           Filtreleri temizle
-        </Link>
+        </button>
       )}
     </div>
   );

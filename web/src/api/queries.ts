@@ -44,10 +44,12 @@ async function get<T>(path: string, signal: AbortSignal): Promise<T> {
   return (await apiFetch<T>(path, { signal })).data;
 }
 
-export function useMyAccounts() {
+// Customer only: the endpoint is 403 for admins, so they pass enabled = false.
+export function useMyAccounts(enabled = true) {
   return useQuery({
     queryKey: queryKeys.myAccounts,
     queryFn: ({ signal }) => get<Account[]>('/api/accounts/me', signal),
+    enabled,
   });
 }
 
@@ -95,11 +97,10 @@ export function useTransactionStats(range: ReportRange, scope: ReportScope) {
 
 // Admin scope picker: first page of customers matching the text.
 export function useCustomerSearch(search: string) {
-  const params = { Search: search, Page: 1, PageSize: 10 };
+  const params = { Search: search, Page: '1', PageSize: '10' };
   return useQuery({
     queryKey: queryKeys.customers(params),
-    queryFn: ({ signal }) =>
-      get<{ items: CustomerListItem[] }>(`/api/customers?${new URLSearchParams({ Search: search, Page: '1', PageSize: '10' })}`, signal),
+    queryFn: ({ signal }) => get<{ items: CustomerListItem[] }>(`/api/customers?${new URLSearchParams(params)}`, signal),
   });
 }
 
@@ -184,14 +185,10 @@ export function useOpenAccount(customerId?: string) {
 export const CUSTOMER_PAGE_SIZE = 20;
 
 export function useCustomers(search: string, page: number) {
-  const params = { Search: search, Page: page, PageSize: CUSTOMER_PAGE_SIZE };
+  const params = { Search: search, Page: String(page), PageSize: String(CUSTOMER_PAGE_SIZE) };
   return useQuery({
     queryKey: queryKeys.customers(params),
-    queryFn: ({ signal }) =>
-      get<CustomerPage>(
-        `/api/customers?${new URLSearchParams({ Search: search, Page: String(page), PageSize: String(CUSTOMER_PAGE_SIZE) })}`,
-        signal,
-      ),
+    queryFn: ({ signal }) => get<CustomerPage>(`/api/customers?${new URLSearchParams(params)}`, signal),
     placeholderData: keepPreviousData,
   });
 }

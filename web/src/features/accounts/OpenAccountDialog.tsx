@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { ApiError } from '../../api/errors';
+import { ApiError, errorText } from '../../api/errors';
 import { useOpenAccount } from '../../api/queries';
 import { currencyLabels, type Currency } from '../../lib/labels';
 import { maskAccountNumber } from '../../lib/accountNumber';
@@ -59,7 +59,7 @@ function OpenAccountForm({ onClose, customerId }: { onClose: () => void; custome
               return;
             }
           }
-          toast.error('Hesap açılamadı', { detail: error instanceof ApiError ? error.title : undefined });
+          toast.error('Hesap açılamadı', { detail: errorText(error) });
         },
         onSettled: () => {
           sending.current = false;

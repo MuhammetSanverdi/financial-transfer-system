@@ -45,20 +45,3 @@
 .scroll {
   overflow-x: auto;
 }
-.foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 18px;
-  border-top: 1px solid var(--line);
-}
-.count {
-  margin-right: auto;
-  color: var(--muted);
-  font-size: 13px;
-}
-.moreError {
-  color: var(--danger);
-  font-size: 13px;
-}

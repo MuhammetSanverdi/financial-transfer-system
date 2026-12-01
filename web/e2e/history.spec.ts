@@ -32,7 +32,7 @@ test('history_filterAndLoadMore', async ({ customer, admin }) => {
   const titles = await rows.getByRole('link').allTextContents();
   expect(titles.every((t) => t === 'Para yatırma')).toBe(true);
 
-  await page.getByRole('link', { name: 'Filtreleri temizle' }).click();
+  await page.getByRole('button', { name: 'Filtreleri temizle' }).click();
   await expect(page).not.toHaveURL(/type=/);
   // The unfiltered list comes back with the pages already loaded.
   await expect(rows).toHaveCount(Math.min(total, 2 * PAGE_SIZE));

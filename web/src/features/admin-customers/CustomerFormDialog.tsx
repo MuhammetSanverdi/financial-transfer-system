@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { ApiError } from '../../api/errors';
+import { ApiError, errorText } from '../../api/errors';
 import { useCreateCustomer, useUpdateCustomer, type Customer } from '../../api/queries';
 import { Dialog } from '../../ui/Dialog';
 import { Field } from '../../ui/Field';
@@ -50,7 +50,7 @@ function CustomerForm({ onClose, customer, onCreated }: Props) {
       setErrors(customerFieldErrors(error));
     } else {
       toast.error(editing ? 'Müşteri güncellenemedi' : 'Müşteri oluşturulamadı', {
-        detail: error instanceof ApiError ? error.title : undefined,
+        detail: errorText(error),
       });
     }
   }
@@ -131,12 +131,16 @@ function CustomerForm({ onClose, customer, onCreated }: Props) {
         />
         {editing ? null : (
           <>
+            {/* Visible on purpose: the admin hands it over and the customer must change it at first sign-in. */}
             <Field
               label="Geçici şifre"
               value={values.initialPassword}
               onChange={set('initialPassword')}
               error={errors.initialPassword}
               autoComplete="off"
+              spellCheck={false}
+              autoCapitalize="none"
+              autoCorrect="off"
             />
             <ul className={styles.rules} aria-label="Şifre kuralları">
               {passwordRules.map((rule) => (

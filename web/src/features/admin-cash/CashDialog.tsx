@@ -3,6 +3,7 @@ import {
   postCash,
   useCustomerAccounts,
   useInvalidateMoney,
+  type Account,
   type CashMode,
   type CashRequest,
   type TransactionResult,
@@ -47,6 +48,8 @@ export function CashDialog({ open, onClose }: Props) {
   const [amountText, setAmountText] = useState('');
   const [description, setDescription] = useState('');
   const [errors, setErrors] = useState<Errors>({});
+  // The account as confirmed: the confirm step must not vanish if it is passivated during a retry.
+  const [chosen, setChosen] = useState<Account | null>(null);
   const accounts = useCustomerAccounts(scope.customer?.id ?? '');
   const invalidate = useInvalidateMoney();
   const intent = useMoneyIntent<CashRequest, TransactionResult>(postCash, {
@@ -80,6 +83,7 @@ export function CashDialog({ open, onClose }: Props) {
     if (!amount.ok) next.amount = amount.message;
     setErrors(next);
     if (!account || !amount.ok) return;
+    setChosen(account);
     intent.open({ mode, accountId: account.id, amount: amount.value, description: description.trim() || null });
   }
 
@@ -192,22 +196,22 @@ export function CashDialog({ open, onClose }: Props) {
           ) : null}
         </form>
       </Dialog>
-      {open && confirmOpen && request && account ? (
+      {open && confirmOpen && request && chosen ? (
         <ConfirmTransferDialog
           title={text[request.mode].confirm}
           amount={request.amount}
-          currency={account.currency}
+          currency={chosen.currency}
           rows={[
             { label: 'Müşteri', value: scope.customer?.name },
-            { label: text[request.mode].row, value: <span className="num">{`${account.name} · ${maskAccountNumber(account.accountNumber)}`}</span> },
+            { label: text[request.mode].row, value: <span className="num">{`${chosen.name} · ${maskAccountNumber(chosen.accountNumber)}`}</span> },
             ...(request.description ? [{ label: 'Açıklama', value: request.description }] : []),
             {
               label: 'İşlem sonrası bakiye',
               value: (
                 <span className="num">
                   {formatMoney(
-                    fromCents(toCents(account.balance) + (request.mode === 'deposit' ? 1 : -1) * toCents(request.amount)),
-                    account.currency,
+                    fromCents(toCents(chosen.balance) + (request.mode === 'deposit' ? 1 : -1) * toCents(request.amount)),
+                    chosen.currency,
                   )}
                 </span>
               ),

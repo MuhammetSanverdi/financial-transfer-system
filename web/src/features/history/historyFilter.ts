@@ -2,6 +2,7 @@ import type { components } from '../../api/schema';
 import { isBusinessDate } from '../../lib/dates';
 import type { TransactionStatus, TransactionType } from '../../lib/labels';
 import { parseAmount } from '../../lib/money';
+import { oneOf } from '../../lib/oneOf';
 
 type SortBy = components['schemas']['HistorySortBy'];
 type SortDirection = components['schemas']['SortDirection'];
@@ -31,24 +32,20 @@ export const emptyFilter: HistoryFilter = {
   dir: 'Desc',
 };
 
-const TYPES: readonly TransactionType[] = ['Deposit', 'Withdrawal', 'Transfer'];
-const STATUSES: readonly TransactionStatus[] = ['Pending', 'Completed', 'Failed'];
-
-function oneOf<T extends string>(value: string | null, allowed: readonly T[]): T | undefined {
-  return allowed.find((a) => a === value);
-}
+export const TYPES: readonly TransactionType[] = ['Deposit', 'Withdrawal', 'Transfer'];
+export const STATUSES: readonly TransactionStatus[] = ['Pending', 'Completed', 'Failed'];
 
 // Unknown enum values in a hand-edited URL fall back to the default instead of reaching the API.
 export function readFilter(params: URLSearchParams): HistoryFilter {
   return {
     from: params.get('from') ?? '',
     to: params.get('to') ?? '',
-    type: oneOf(params.get('type'), TYPES) ?? '',
-    status: oneOf(params.get('status'), STATUSES) ?? '',
+    type: oneOf<TransactionType | ''>(params.get('type'), TYPES, ''),
+    status: oneOf<TransactionStatus | ''>(params.get('status'), STATUSES, ''),
     min: params.get('min') ?? '',
     max: params.get('max') ?? '',
-    sort: oneOf(params.get('sort'), ['CreatedAt', 'Amount'] as const) ?? 'CreatedAt',
-    dir: oneOf(params.get('dir'), ['Asc', 'Desc'] as const) ?? 'Desc',
+    sort: oneOf(params.get('sort'), ['CreatedAt', 'Amount'] as const, 'CreatedAt'),
+    dir: oneOf(params.get('dir'), ['Asc', 'Desc'] as const, 'Desc'),
   };
 }
 

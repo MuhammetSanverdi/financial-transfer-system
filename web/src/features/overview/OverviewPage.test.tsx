@@ -132,7 +132,7 @@ describe('OverviewPage', () => {
     let fail = true;
     fetchMock.mockImplementation(
       routeFetch({
-        'GET /api/accounts/me': () => (fail ? json({ status: 500, title: 'Sunucu hatası' }, 500) : json({ data: [] })),
+        'GET /api/accounts/me': () => (fail ? json({ status: 500, title: 'An unexpected error occurred.' }, 500) : json({ data: [] })),
       }),
     );
     renderApp('/');
@@ -140,7 +140,7 @@ describe('OverviewPage', () => {
     // A 5xx gets one automatic retry before the error state shows.
     const title = await screen.findByText('Bilgiler yüklenemedi.', {}, { timeout: 4000 });
     const alert = title.closest<HTMLElement>('[role="alert"]')!;
-    expect(within(alert).getByText('Sunucu hatası')).toBeInTheDocument();
+    expect(within(alert).getByText('Sunucuda bir sorun oluştu.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Özet' })).toBeInTheDocument();
 
     fail = false;

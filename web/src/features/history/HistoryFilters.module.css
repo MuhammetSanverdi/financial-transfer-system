@@ -18,6 +18,11 @@
   color-scheme: dark;
 }
 .clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
   color: var(--accent);
   font-size: 13px;
   font-weight: 600;

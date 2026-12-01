@@ -1546,6 +1546,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             completedAt: null | string;
+            sourceAccountNumber: null | string;
+            targetAccountNumber: null | string;
         };
         TransactionResultResponse: {
             /** Format: uuid */

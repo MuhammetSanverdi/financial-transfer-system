@@ -8,7 +8,8 @@ import { CashDialog } from '../admin-cash/CashDialog';
 import { LoadError, Loading } from '../accounts/states';
 import { HistoryFilters } from '../history/HistoryFilters';
 import { HistoryTable } from '../history/HistoryTable';
-import { narrows, readFilter, toApiFilter, writeFilter, type HistoryFilter } from '../history/historyFilter';
+import { LoadMore } from '../history/LoadMore';
+import { emptyFilter, narrows, readFilter, toApiFilter, writeFilter, type HistoryFilter } from '../history/historyFilter';
 import { emptyScope, ScopePicker, type Scope } from '../reports/ScopePicker';
 import page from '../../app/Page.module.css';
 import styles from './AdminTransactions.module.css';
@@ -32,7 +33,8 @@ export function TransactionsPage() {
     setParams(query);
   }
   const scope: Scope = customerId ? { customer: { id: customerId, name: customerName }, accountId: '' } : emptyScope;
-  const clear = () => setParams({});
+  // Filters go first; the customer scope only once no filter is left ("Kapsamı temizle" drops it explicitly).
+  const clear = () => write(emptyFilter, narrows(filter) ? scope.customer : null);
 
   const items = history.data?.pages.flatMap((p) => p.items) ?? [];
 
@@ -55,21 +57,13 @@ export function TransactionsPage() {
         <div className={styles.scroll}>
           <HistoryTable items={items} sort={filter} admin />
         </div>
-        <div className={styles.foot}>
-          <span className={`${styles.count} num`} aria-live="polite">
-            {items.length} gösteriliyor
-          </span>
-          {history.isFetchNextPageError ? (
-            <span className={styles.moreError} role="alert">
-              Daha fazla yüklenemedi.
-            </span>
-          ) : null}
-          {history.hasNextPage ? (
-            <Button busy={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>
-              {history.isFetchNextPageError ? 'Tekrar dene' : 'Daha fazla göster'}
-            </Button>
-          ) : null}
-        </div>
+        <LoadMore
+          count={items.length}
+          hasMore={history.hasNextPage}
+          loading={history.isFetchingNextPage}
+          failed={history.isFetchNextPageError}
+          onMore={() => void history.fetchNextPage()}
+        />
       </>
     );
 

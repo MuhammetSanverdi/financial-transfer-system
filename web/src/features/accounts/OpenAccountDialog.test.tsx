@@ -99,7 +99,7 @@ describe('OpenAccountDialog', () => {
     fetchMock.mockImplementation(
       routeFetch({
         'GET /api/accounts/me': json({ data: [existing] }),
-        'POST /api/accounts': json({ status: 422, title: 'Hesap limiti aşıldı.' }, 422),
+        'POST /api/accounts': json({ status: 500, title: 'An unexpected error occurred.' }, 500),
       }),
     );
     renderApp('/hesaplar');
@@ -109,7 +109,8 @@ describe('OpenAccountDialog', () => {
     await user.type(within(dialog).getByLabelText('Hesap adı'), 'Birikim');
     await user.click(within(dialog).getByRole('button', { name: 'Hesap aç' }));
 
-    expect(await screen.findByText('Hesap limiti aşıldı.')).toBeInTheDocument();
+    expect(await screen.findByText('Sunucuda bir sorun oluştu.')).toBeInTheDocument();
+    expect(screen.queryByText(/unexpected/)).not.toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: 'Hesap aç' })).toBeInTheDocument();
   });
 });

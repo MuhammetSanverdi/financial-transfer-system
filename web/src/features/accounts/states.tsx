@@ -1,4 +1,4 @@
-import { ApiError } from '../../api/errors';
+import { errorText } from '../../api/errors';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
 import { Spinner } from '../../ui/Spinner';
@@ -15,10 +15,9 @@ export function Loading() {
 }
 
 export function LoadError({ error, onRetry, title = 'Bilgiler yüklenemedi.' }: { error: Error; onRetry: () => void; title?: string }) {
-  const detail = error instanceof ApiError ? error.title : 'Beklenmeyen bir hata oluştu.';
   return (
     <div role="alert">
-      <EmptyState title={title} description={detail} action={<Button onClick={onRetry}>Tekrar dene</Button>} />
+      <EmptyState title={title} description={errorText(error)} action={<Button onClick={onRetry}>Tekrar dene</Button>} />
     </div>
   );
 }

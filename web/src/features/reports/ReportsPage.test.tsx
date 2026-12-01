@@ -124,5 +124,7 @@ describe('ReportsPage', () => {
     const statsUrls = fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.includes('transaction-stats'));
     expect(statsUrls.at(-1)).toContain('customerId=c9');
     expect(statsUrls[0]).not.toContain('customerId');
+    // /api/accounts/me is customer-only; an admin must not call it.
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).startsWith('/api/accounts/me'))).toBe(false);
   });
 });

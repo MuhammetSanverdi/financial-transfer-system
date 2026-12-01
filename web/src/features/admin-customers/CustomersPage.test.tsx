@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../../api/session';
@@ -49,6 +49,27 @@ describe('CustomersPage', () => {
     expect(urls.length).toBe(before + 1);
     expect(urls.at(-1)?.get('Page')).toBe('1');
     expect(router.state.location.search).toBe('?q=ayse');
+  });
+
+  it('CustomersPage_UrlChange_ResyncsSearchInput', async () => {
+    const router = renderApp('/yonetim/musteriler?q=ali');
+
+    expect(await screen.findByLabelText('Müşteri ara')).toHaveValue('ali');
+    // Like the "Müşteriler" menu link: the URL drops `q`.
+    await act(() => router.navigate('/yonetim/musteriler'));
+
+    expect(screen.getByLabelText('Müşteri ara')).toHaveValue('');
+    // The debounce must not write the old text back.
+    await new Promise((r) => setTimeout(r, 400));
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('CustomersPage_NoCustomers_ShowsOnePrimaryButton', async () => {
+    fetchMock.mockImplementation(async () => json({ data: { items: [], page: 1, pageSize: 20, totalCount: 0 } }));
+    renderApp('/yonetim/musteriler');
+
+    expect(await screen.findByText('Henüz müşteri yok.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Yeni müşteri' })).toHaveLength(1);
   });
 
   it('CustomersPage_Paging_ShowsRangeAndMovesPages', async () => {

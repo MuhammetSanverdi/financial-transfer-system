@@ -44,17 +44,49 @@ describe('ChangePasswordPage', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('ChangePassword_ServerFieldErrors_ShownUnderFields', async () => {
+  it('ChangePassword_WrongCurrentPassword_ShownInTurkish', async () => {
     signIn('Customer', true);
     fetchMock.mockResolvedValueOnce(
-      json({ status: 400, title: 'Doğrulama hatası', errors: { currentPassword: ['Mevcut şifre hatalı.'] } }, 400),
+      json({ status: 400, title: 'Validation failed.', errors: { currentPassword: ['Current password is incorrect.'] } }, 400),
     );
     renderApp('/sifre-degistir');
 
     await fill('Yanlis123!', 'Yeni1234!', 'Yeni1234!');
 
-    expect(await screen.findByText('Mevcut şifre hatalı.')).toBeInTheDocument();
+    expect(await screen.findByText('Mevcut şifre yanlış.')).toBeInTheDocument();
     expect(screen.getByLabelText('Mevcut şifre')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText(/incorrect/)).not.toBeInTheDocument();
+  });
+
+  it('ChangePassword_PasswordRuleErrors_ShownInTurkish', async () => {
+    signIn('Customer', true);
+    fetchMock.mockResolvedValueOnce(
+      json(
+        {
+          status: 400,
+          title: 'Validation failed.',
+          errors: { newPassword: ['Password must contain an uppercase letter.', 'Password must contain a digit.'] },
+        },
+        400,
+      ),
+    );
+    renderApp('/sifre-degistir');
+
+    await fill('Gecici123!', 'yenisifre!', 'yenisifre!');
+
+    expect(await screen.findByText('Büyük harf içermeli. Rakam içermeli.')).toBeInTheDocument();
+  });
+
+  it('ChangePassword_UnknownServerMessage_FallsBackToTurkish', async () => {
+    signIn('Customer', true);
+    fetchMock.mockResolvedValueOnce(
+      json({ status: 400, title: 'Validation failed.', errors: { newPassword: ['Passwords must have at least one digit.'] } }, 400),
+    );
+    renderApp('/sifre-degistir');
+
+    await fill('Gecici123!', 'Yenisifre!', 'Yenisifre!');
+
+    expect(await screen.findByText('Yeni şifre kurallara uymuyor.')).toBeInTheDocument();
   });
 
   it('ChangePassword_Success_StoresTokensAndContinuesToNext', async () => {

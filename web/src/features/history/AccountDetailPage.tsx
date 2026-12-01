@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { apiDownload } from '../../api/client';
-import { ApiError } from '../../api/errors';
+import { ApiError, errorText } from '../../api/errors';
 import { useAccount, useAccountHistory, type Account } from '../../api/queries';
 import { useSession } from '../../app/useSession';
 import { NotFound } from '../../app/NotFound';
@@ -17,6 +17,7 @@ import { AccountNumber } from '../accounts/AccountNumber';
 import { LoadError, Loading } from '../accounts/states';
 import { HistoryFilters } from './HistoryFilters';
 import { HistoryTable } from './HistoryTable';
+import { LoadMore } from './LoadMore';
 import { narrows, readFilter, toApiFilter, writeFilter, type HistoryFilter } from './historyFilter';
 import page from '../../app/Page.module.css';
 import styles from './AccountDetailPage.module.css';
@@ -98,7 +99,7 @@ function AccountHistory({ account }: { account: Account }) {
       const to = filter.to || toBusinessDate(new Date());
       saveBlob(blob, `hesap-${account.accountNumber.slice(-4)}-${from}-${to}.csv`);
     } catch (error) {
-      toast.error('CSV indirilemedi', { detail: error instanceof ApiError ? error.title : undefined });
+      toast.error('CSV indirilemedi', { detail: errorText(error) });
     } finally {
       setExporting(false);
     }
@@ -124,21 +125,13 @@ function AccountHistory({ account }: { account: Account }) {
         <div className={styles.scroll}>
           <HistoryTable items={items} sort={filter} />
         </div>
-        <div className={styles.foot}>
-          <span className={`${styles.count} num`} aria-live="polite">
-            {items.length} gösteriliyor
-          </span>
-          {history.isFetchNextPageError ? (
-            <span className={styles.moreError} role="alert">
-              Daha fazla yüklenemedi.
-            </span>
-          ) : null}
-          {history.hasNextPage ? (
-            <Button busy={history.isFetchingNextPage} onClick={() => history.fetchNextPage()}>
-              {history.isFetchNextPageError ? 'Tekrar dene' : 'Daha fazla göster'}
-            </Button>
-          ) : null}
-        </div>
+        <LoadMore
+          count={items.length}
+          hasMore={history.hasNextPage}
+          loading={history.isFetchingNextPage}
+          failed={history.isFetchNextPageError}
+          onMore={() => void history.fetchNextPage()}
+        />
       </>
     );
 

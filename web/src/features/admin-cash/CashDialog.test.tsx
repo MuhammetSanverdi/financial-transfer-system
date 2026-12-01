@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../../api/session';
@@ -28,17 +29,19 @@ function result(overrides: object = {}) {
 describe('CashDialog', () => {
   let fetchMock: ReturnType<typeof vi.fn>;
   let withdrawal: Parameters<typeof routeFetch>[0][string];
+  let customerAccounts: unknown[];
 
   const posts = () => fetchMock.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'POST');
   const keyOf = (call: unknown[]) => new Headers((call[1] as RequestInit).headers).get('Idempotency-Key');
 
   beforeEach(() => {
+    customerAccounts = [tl, passive];
     withdrawal = json({ status: 422, code: 'businessRule', title: 'x', data: result({ status: 'Failed', failureReason: 'InsufficientFunds', completedAt: null }) }, 422);
     fetchMock = vi.fn((input: string, init?: RequestInit) =>
       routeFetch({
         'GET /api/transactions': json({ data: historyPage([]) }),
         'GET /api/customers': json({ data: { items: [customer], page: 1, pageSize: 10, totalCount: 1 } }),
-        'GET /api/customers/c9/accounts': json({ data: [tl, passive] }),
+        'GET /api/customers/c9/accounts': json({ data: customerAccounts }),
         'POST /api/transactions/withdrawals': withdrawal,
         'POST /api/transactions/deposits': json({ data: result({ type: 'Deposit' }) }, 201),
       })(input, init),
@@ -89,5 +92,26 @@ describe('CashDialog', () => {
     await waitFor(() => expect(posts()).toHaveLength(2));
     expect(keyOf(posts()[0])).toBeTruthy();
     expect(keyOf(posts()[1])).toBe(keyOf(posts()[0]));
+  });
+
+  it('CashDialog_AccountPassivatedDuringRetry_ConfirmStaysOpen', async () => {
+    withdrawal = json({ status: 503, title: 'down' }, 503);
+    const user = await fillForm('Para çek', '500');
+    // The refetch after the lost response no longer lists the account as active.
+    customerAccounts = [{ ...tl, status: 'Passive' }, passive];
+    const confirm = await screen.findByRole('alertdialog', { name: 'Para çekmeyi onaylayın' });
+    await user.click(within(confirm).getByRole('button', { name: 'Onayla ve gönder' }));
+    expect(await within(confirm).findByRole('button', { name: 'Tekrar dene' })).toBeInTheDocument();
+
+    // Back to the tab: the accounts are refetched.
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await waitFor(() => expect(fetchMock.mock.calls.filter((c) => c[0] === '/api/customers/c9/accounts').length).toBeGreaterThan(1));
+    focusManager.setFocused(undefined);
+
+    expect(within(confirm).getByRole('button', { name: 'Tekrar dene' })).toBeInTheDocument();
+    expect(confirm).toHaveTextContent('Vadesiz TL');
   });
 });

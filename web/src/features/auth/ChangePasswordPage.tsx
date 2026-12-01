@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { apiFetch } from '../../api/client';
-import { ApiError } from '../../api/errors';
+import { ApiError, errorText } from '../../api/errors';
 import { session } from '../../api/session';
 import type { components } from '../../api/schema';
 import { roleHome, safeNext } from '../../app/nextPath';
@@ -25,6 +25,28 @@ function validate(current: string, next: string, repeat: string): FieldErrors {
     next: next.length >= MIN_LENGTH ? undefined : `Yeni şifre en az ${MIN_LENGTH} karakter olmalı.`,
     repeat: repeat === next ? undefined : 'Şifreler eşleşmiyor.',
   };
+}
+
+// The API's field messages are English: known ones get Turkish text, anything else a per-field fallback.
+function currentMessage(text: string): string {
+  if (text === 'Current password is incorrect.') return 'Mevcut şifre yanlış.';
+  if (text === 'Current password is required.') return 'Mevcut şifrenizi girin.';
+  return 'Mevcut şifreyi kontrol edin.';
+}
+
+const newPasswordMessages: Record<string, string> = {
+  'New password is required.': 'Yeni şifrenizi girin.',
+  'New password must differ from the current password.': 'Yeni şifre mevcut şifreden farklı olmalı.',
+  'Password must be at least 8 characters.': 'En az 8 karakter olmalı.',
+  'Password must contain an uppercase letter.': 'Büyük harf içermeli.',
+  'Password must contain a lowercase letter.': 'Küçük harf içermeli.',
+  'Password must contain a digit.': 'Rakam içermeli.',
+  'Password must contain a non-alphanumeric character.': 'Sembol içermeli.',
+};
+
+function newPasswordMessage(texts: string[]): string {
+  const known = texts.map((t) => newPasswordMessages[t]);
+  return known.every(Boolean) ? known.join(' ') : 'Yeni şifre kurallara uymuyor.';
 }
 
 export function ChangePasswordPage() {
@@ -59,11 +81,14 @@ export function ChangePasswordPage() {
     } catch (error) {
       const fromServer = error instanceof ApiError && error.status === 400 ? error.errors : undefined;
       if (fromServer?.currentPassword || fromServer?.newPassword) {
-        setFieldErrors({ current: fromServer.currentPassword?.[0], next: fromServer.newPassword?.join(' ') });
+        setFieldErrors({
+          current: fromServer.currentPassword?.[0] && currentMessage(fromServer.currentPassword[0]),
+          next: fromServer.newPassword && newPasswordMessage(fromServer.newPassword),
+        });
       } else if (error instanceof ApiError && error.status === 429) {
         setFormError('Çok fazla deneme. Biraz sonra tekrar deneyin.');
       } else {
-        setFormError(error instanceof ApiError ? error.title : 'Beklenmeyen bir hata oluştu.');
+        setFormError(errorText(error));
       }
       setBusy(false);
     }

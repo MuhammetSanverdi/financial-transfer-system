@@ -15,8 +15,8 @@ export function dialogErrorKind(error: ApiError): DialogErrorKind | null {
 export function dialogErrorMessage(error: ApiError): string {
   if (error.status === 429) return 'Çok sık işlem yaptınız, biraz bekleyin.';
   if (error.status === 409) return 'Bu istek daha önce farklı bilgilerle gönderilmiş. Yeniden gönderirseniz yeni bir işlem olarak gönderilir.';
-  if (error.status >= 500) return 'Sunucuda bir sorun oluştu. Tekrar denemeniz güvenli; aynı transfer ikinci kez yapılmaz.';
-  return 'Bağlantı koptu. Tekrar denemeniz güvenli; aynı transfer ikinci kez yapılmaz.';
+  if (error.status >= 500) return 'Sunucuda bir sorun oluştu. Tekrar denemeniz güvenli; aynı işlem ikinci kez yapılmaz.';
+  return 'Bağlantı koptu. Tekrar denemeniz güvenli; aynı işlem ikinci kez yapılmaz.';
 }
 
 // Which input a server error key belongs to: "amount", "items[2].amount" → amount, and so on.

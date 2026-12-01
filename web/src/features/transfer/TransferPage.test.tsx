@@ -123,7 +123,7 @@ describe('TransferPage', () => {
 
     const dialog = screen.getByRole('alertdialog', { name: 'Transferi onaylayın' });
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Bağlantı koptu. Tekrar denemeniz güvenli; aynı transfer ikinci kez yapılmaz.',
+      'Bağlantı koptu. Tekrar denemeniz güvenli; aynı işlem ikinci kez yapılmaz.',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Tekrar dene' }));
 

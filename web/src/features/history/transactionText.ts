@@ -8,9 +8,16 @@ export function transactionTitle(t: HistoryItem): string {
   return transactionTypeLabels[t.type];
 }
 
-// "•••• 5555 · Kira": masked counterparty and description, whichever exist.
+// Account history has a counterparty; the admin list has both sides instead ("•••• 1234 → •••• 5678", one side for cash).
+function parties(t: HistoryItem): string | null {
+  if (t.counterpartyAccountNumber) return maskAccountNumber(t.counterpartyAccountNumber);
+  if (!t.sourceAccountNumber && !t.targetAccountNumber) return null;
+  const source = t.sourceAccountNumber ? maskAccountNumber(t.sourceAccountNumber) : null;
+  const target = t.targetAccountNumber ? maskAccountNumber(t.targetAccountNumber) : null;
+  return [source, '→', target].filter(Boolean).join(' ');
+}
+
+// "•••• 5555 · Kira": masked parties and description, whichever exist.
 export function transactionDetail(t: HistoryItem): string {
-  return [t.counterpartyAccountNumber ? maskAccountNumber(t.counterpartyAccountNumber) : null, t.description]
-    .filter(Boolean)
-    .join(' · ');
+  return [parties(t), t.description].filter(Boolean).join(' · ');
 }

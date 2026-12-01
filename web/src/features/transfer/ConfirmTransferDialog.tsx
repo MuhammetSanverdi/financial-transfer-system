@@ -56,7 +56,7 @@ export function ConfirmTransferDialog({ title, amount, currency, rows, state, er
           {dialogErrorMessage(error)}
         </p>
       ) : (
-        <p className={styles.note}>Bağlantı koparsa tekrar denemeniz güvenlidir; aynı transfer ikinci kez yapılmaz.</p>
+        <p className={styles.note}>Bağlantı koparsa tekrar denemeniz güvenlidir; aynı işlem ikinci kez yapılmaz.</p>
       )}
     </Dialog>
   );

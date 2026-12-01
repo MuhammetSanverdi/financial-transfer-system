@@ -45,3 +45,18 @@ export async function toApiError(response: Response): Promise<ApiError> {
 export function networkError(): ApiError {
   return new ApiError(0, { title: 'Sunucuya ulaşılamadı.', code: 'network' });
 }
+
+// The API's titles are English; screens show this Turkish text instead.
+export function errorText(error: unknown): string {
+  if (!(error instanceof ApiError)) return 'Beklenmeyen bir hata oluştu.';
+  const { status } = error;
+  if (status === 0) return 'Sunucuya ulaşılamadı.';
+  if (status === 401) return 'Oturumunuz sona erdi; yeniden giriş yapın.';
+  if (status === 403) return 'Bu işlem için yetkiniz yok.';
+  if (status === 404) return 'Kayıt bulunamadı.';
+  if (status === 409) return 'Kayıt başka biri tarafından değiştirildi.';
+  if (status === 422) return 'İşlem kurallara uymadığı için yapılamadı.';
+  if (status === 429) return 'Çok sık istek gönderildi; biraz bekleyin.';
+  if (status >= 500) return 'Sunucuda bir sorun oluştu.';
+  return 'Beklenmeyen bir hata oluştu.';
+}

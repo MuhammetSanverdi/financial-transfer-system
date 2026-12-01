@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMyAccounts, type ReportPeriod } from '../../api/queries';
+import { oneOf } from '../../lib/oneOf';
 import { useSession } from '../../app/useSession';
 import { Field } from '../../ui/Field';
 import { EmptyState } from '../../ui/EmptyState';
@@ -30,10 +31,6 @@ const PRESET_OPTIONS: { value: Preset; label: string }[] = [
 
 const PERIODS: readonly ReportPeriod[] = ['Daily', 'Weekly', 'Monthly'];
 
-function oneOf<T extends string>(value: string | null, allowed: readonly T[], fallback: T): T {
-  return allowed.find((a) => a === value) ?? fallback;
-}
-
 export function ReportsPage() {
   const { user } = useSession();
   const isAdmin = user?.role === 'Admin';
@@ -41,11 +38,10 @@ export function ReportsPage() {
   // Fixed for the page's lifetime so preset ranges (and query keys) stay stable.
   const [now] = useState(() => new Date());
   const [scope, setScope] = useState<Scope>(emptyScope);
-  const accounts = useMyAccounts();
+  const accounts = useMyAccounts(!isAdmin);
 
   const tab = oneOf(params.get('tab'), TABS.map((t) => t.id), 'ekstre');
   const preset = oneOf(params.get('r'), PRESETS, 'ay');
-  
   const range = preset === 'ozel' ? { from: params.get('from') ?? '', to: params.get('to') ?? '' } : presetRange(preset, now);
   const errors = preset === 'ozel' ? validateRange(range.from, range.to) : {};
   const rangeOk = Object.keys(errors).length === 0;
