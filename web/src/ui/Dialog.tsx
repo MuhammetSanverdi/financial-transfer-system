@@ -1,9 +1,8 @@
 import { useEffect, useEffectEvent, useId, useRef, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from './Button';
+import { FOCUSABLE, isolate, wrapTab } from './modal';
 import styles from './Dialog.module.css';
-
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 type Props = {
   open: boolean;
@@ -59,22 +58,9 @@ function ModalDialog({
 
   // Scroll lock, inert background, initial focus and focus restore.
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    const body = document.body;
-    const previousOverflow = body.style.overflow;
-    body.style.overflow = 'hidden';
-    // Toasts stay reachable; anything another modal already made inert is left alone.
-    const behind = Array.from(body.children).filter(
-      (el) => el !== scrimRef.current && !el.hasAttribute('inert') && !el.hasAttribute('data-toasts'),
-    );
-    behind.forEach((el) => el.setAttribute('inert', ''));
+    const restore = isolate([scrimRef.current], document.activeElement as HTMLElement | null);
     focusInitial();
-    return () => {
-      body.style.overflow = previousOverflow;
-      behind.forEach((el) => el.removeAttribute('inert'));
-      // Only after the background is no longer inert can the opener take focus again.
-      opener?.focus({ preventScroll: true });
-    };
+    return restore;
   }, []);
 
   // A control inside that handled Escape itself (an open Select) marks it with preventDefault.
@@ -94,22 +80,8 @@ function ModalDialog({
     if (busy) dialogRef.current?.focus();
   }, [busy]);
 
-  // Focus trap: Tab past either end wraps to the other.
   function onKeyDown(e: ReactKeyboardEvent) {
-    if (e.key !== 'Tab') return;
-    const items = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
-    const first = items[0];
-    const last = items.at(-1);
-    const current = document.activeElement;
-    if (!first || !last) {
-      e.preventDefault();
-    } else if (e.shiftKey && (current === first || current === dialogRef.current)) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && (current === last || current === dialogRef.current)) {
-      e.preventDefault();
-      first.focus();
-    }
+    wrapTab(e, dialogRef.current);
   }
 
   return createPortal(

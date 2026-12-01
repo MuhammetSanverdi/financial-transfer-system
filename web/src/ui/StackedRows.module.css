@@ -1,0 +1,54 @@
+/* Phone: table rows become two-column cards.
+   Cells pick an area: lead | end on the first line, sub | subEnd under them, full across the bottom. */
+@media (max-width: 639px) {
+  .stacked thead {
+    display: none;
+  }
+  .stacked,
+  .stacked tbody {
+    display: block;
+  }
+  .stacked .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'lead end'
+      'sub subEnd'
+      'full full';
+    gap: 2px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  .stacked .row td {
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .stacked .row:hover {
+    background: var(--surface2);
+  }
+  .stacked .lead {
+    grid-area: lead;
+    min-width: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .stacked .end {
+    grid-area: end;
+    text-align: right;
+  }
+  .stacked .sub {
+    grid-area: sub;
+    font-size: 12px;
+  }
+  .stacked .subEnd {
+    grid-area: subEnd;
+    font-size: 12px;
+    text-align: right;
+  }
+  .stacked .full {
+    grid-area: full;
+    font-size: 12px;
+  }
+}

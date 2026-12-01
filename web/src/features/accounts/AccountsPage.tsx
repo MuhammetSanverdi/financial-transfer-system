@@ -9,6 +9,7 @@ import { LoadError, Loading, NoAccounts } from './states';
 import { AccountNumber } from './AccountNumber';
 import { OpenAccountDialog } from './OpenAccountDialog';
 import page from '../../app/Page.module.css';
+import stack from '../../ui/StackedRows.module.css';
 import styles from './AccountsPage.module.css';
 
 export function AccountsPage() {
@@ -24,7 +25,7 @@ export function AccountsPage() {
   else
     body = (
       <div className={styles.scroll}>
-        <table className={styles.table}>
+        <table className={`${styles.table} ${stack.stacked}`}>
           <thead>
             <tr>
               <th scope="col">Hesap</th>
@@ -37,8 +38,8 @@ export function AccountsPage() {
           </thead>
           <tbody>
             {list.map((a) => (
-              <tr key={a.id}>
-                <td>
+              <tr key={a.id} className={stack.row}>
+                <td className={stack.lead}>
                   <Link to={`/hesaplar/${a.id}`} className={styles.name}>
                     {a.name}
                   </Link>
@@ -46,9 +47,9 @@ export function AccountsPage() {
                     <AccountNumber accountNumber={a.accountNumber} accountName={a.name} />
                   </div>
                 </td>
-                <td className={styles.muted}>{currencyNames[a.currency]}</td>
-                <td className={styles.muted}>{accountStatusLabels[a.status]}</td>
-                <td className={styles.right}>
+                <td className={`${styles.muted} ${stack.sub}`}>{currencyNames[a.currency]}</td>
+                <td className={`${styles.muted} ${stack.subEnd}`}>{accountStatusLabels[a.status]}</td>
+                <td className={`${styles.right} ${stack.end}`}>
                   <Money amount={a.balance} currency={a.currency} className={styles.balance} />
                 </td>
               </tr>

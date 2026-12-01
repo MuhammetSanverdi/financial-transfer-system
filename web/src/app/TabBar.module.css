@@ -1,0 +1,144 @@
+/* Phone tab bar: 12px from the sides, 10px above the home indicator, at most 560px wide. */
+.bar {
+  position: fixed;
+  z-index: 60;
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  bottom: calc(10px + env(safe-area-inset-bottom));
+  max-width: 560px;
+  margin-inline: auto;
+  display: flex;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 16px;
+  background-color: rgba(20, 22, 27, 0.78);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    inset 1px 1px 0 -0.5px rgba(255, 255, 255, 0.1);
+}
+/* stays above the scrim of its own sheet */
+.bar[data-sheet] {
+  z-index: 102;
+}
+
+.tab {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 56px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: color-mix(in srgb, var(--ink) 76%, var(--bg));
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 160ms,
+    color 160ms;
+}
+.tab svg {
+  width: 20px;
+  height: 20px;
+}
+.tab:hover {
+  color: var(--ink);
+}
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+.tab[data-on] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+/* the selected-nav dot, as in the side menu */
+.tab[data-on]::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: calc(50% + 14px);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the "Menü" sheet floats just above the bar */
+.sheet.sheet {
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(86px + env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 106px - env(safe-area-inset-bottom));
+  padding-bottom: 16px;
+  border-radius: 28px;
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.row svg {
+  flex: 0 0 auto;
+  color: var(--muted);
+}
+.row:hover {
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+.row[aria-current='page'] {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.row[aria-current='page']::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.foot {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.logout {
+  width: 100%;
+}
+
+@media (min-width: 960px) {
+  .bar {
+    display: none;
+  }
+}

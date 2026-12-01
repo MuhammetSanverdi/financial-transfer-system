@@ -85,6 +85,13 @@
     width: 380px;
   }
 }
+/* above the phone tab bar while it is shown */
+@media (max-width: 959.98px) {
+  :global(body:has([data-tabbar])) .region {
+    bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+}
+
 @media (pointer: coarse) {
   .close {
     width: 44px;

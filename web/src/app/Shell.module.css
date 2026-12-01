@@ -117,15 +117,6 @@
   padding: 0 8px 0 18px;
   border-radius: 14px;
 }
-.lead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.topbar .menuButton {
-  display: none;
-}
 .crumb {
   min-width: 0;
   overflow: hidden;
@@ -153,19 +144,6 @@
   font-weight: 600;
 }
 
-.panel {
-  display: flex;
-  flex-direction: column;
-  padding: 0 12px 12px;
-  border-radius: 16px;
-}
-.panel[hidden] {
-  display: none;
-}
-.panel .footer {
-  margin-top: 12px;
-}
-
 .main {
   min-width: 0;
   outline: none;
@@ -177,29 +155,43 @@
   padding-bottom: 24px;
 }
 
+/* Phone: a floating header pill with the page title; the tab bar (TabBar.tsx) is the navigation. */
 @media (max-width: 959.98px) {
   .shell {
-    padding: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0
+      max(10px, env(safe-area-inset-left));
   }
-  .side {
+  .side,
+  .desktopOnly {
     display: none;
   }
   .topbar {
-    padding: 0 8px;
+    position: sticky;
+    top: calc(10px + env(safe-area-inset-top));
+    z-index: 5;
+    min-height: 48px;
+    padding: 0 4px 0 16px;
+    background-color: rgba(20, 22, 27, 0.78);
   }
-  .topbar .menuButton {
-    display: inline-flex;
+  .crumb {
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 700;
   }
-}
-@media (min-width: 960px) {
-  .panel {
+  .crumbSection:not(:last-child),
+  .crumbSep {
     display: none;
+  }
+  .crumbCurrent {
+    font-weight: inherit;
+  }
+  /* room for the tab bar: 66px bar + 10px gap + 20px air */
+  .withTabs {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 }
 @media (max-width: 599.98px) {
-  .name,
-  .crumbSection,
-  .crumbSep {
+  .name {
     display: none;
   }
 }

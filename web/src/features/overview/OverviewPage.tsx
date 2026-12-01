@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMyAccounts, useRecentTransactions, useSummaryReport, type Account } from '../../api/queries';
-import { formatDateTime, formatMonthYear, lastDays } from '../../lib/dates';
+import { formatMonthYear, lastDays } from '../../lib/dates';
 import { currencyNames, type Currency } from '../../lib/labels';
 import { formatSigned, fromCents, toCents } from '../../lib/money';
 import { Button, ButtonLink } from '../../ui/Button';
@@ -9,11 +9,9 @@ import { EmptyState } from '../../ui/EmptyState';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
 import { Spinner } from '../../ui/Spinner';
-import { StatusText } from '../../ui/StatusText';
 import { AccountNumber } from '../accounts/AccountNumber';
 import { OpenAccountDialog } from '../accounts/OpenAccountDialog';
-import { TransactionAmount, TransactionLink } from '../history/TransactionParts';
-import { transactionDetail } from '../history/transactionText';
+import { RecentTable } from '../history/HistoryTable';
 import { LoadError, Loading, NoAccounts } from '../accounts/states';
 import page from '../../app/Page.module.css';
 import styles from './OverviewPage.module.css';
@@ -136,7 +134,7 @@ function Stats({ accounts, mainCurrency, now }: StatsProps) {
             currency={mainCurrency}
             direction={main === 0 ? undefined : direction}
             ink
-            className={styles.statValue}
+            className={`${styles.statValue} ${styles.flowValue}`}
           />
           {others.map((f) => (
             <span key={f.currency} className={`${styles.statSub} num`}>
@@ -157,7 +155,7 @@ function Stats({ accounts, mainCurrency, now }: StatsProps) {
   return (
     <section className={styles.stats} aria-label="Göstergeler">
       {balances.map((b) => (
-        <div key={b.currency} className={styles.stat}>
+        <div key={b.currency} className={`${styles.stat} ${styles.wide}`}>
           <div className={styles.statLabel}>{currencyNames[b.currency]} bakiye</div>
           <Money amount={b.total} currency={b.currency} className={styles.statValue} />
           <div className={styles.statSub}>{b.count} hesap</div>
@@ -181,37 +179,7 @@ function RecentTransactions({ account }: { account: Account }) {
   else
     body = (
       <div className={styles.scroll}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">İşlem</th>
-              <th scope="col">Tarih</th>
-              <th scope="col" className={styles.right}>
-                Tutar
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((t) => (
-              <tr key={t.transactionId}>
-                <td>
-                  <TransactionLink item={t} className={styles.strong} />
-                  <div className={`${styles.sub} num`}>
-                    {t.status !== 'Completed' ? (
-                      <StatusText status={t.status} failureReason={t.failureReason} />
-                    ) : (
-                      transactionDetail(t)
-                    )}
-                  </div>
-                </td>
-                <td className={`${styles.sub} num`}>{formatDateTime(t.createdAt)}</td>
-                <td className={styles.right}>
-                  <TransactionAmount item={t} className={styles.amount} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <RecentTable items={items} />
       </div>
     );
 

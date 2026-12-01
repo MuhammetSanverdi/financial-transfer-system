@@ -36,20 +36,6 @@ describe('Shell', () => {
     expect(within(nav).queryByRole('link', { name: 'Transfer' })).not.toBeInTheDocument();
   });
 
-  it('Shell_MenuButton_TogglesMenuPanel', async () => {
-    const user = userEvent.setup();
-    signIn('Customer');
-    renderApp('/');
-
-    const toggle = await screen.findByRole('button', { name: 'Menü' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const panel = document.getElementById(toggle.getAttribute('aria-controls')!)!;
-    await user.click(within(panel).getByRole('link', { name: 'Transfer' }));
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  });
-
   it('Shell_Logout_ClearsSessionAndGoesToLogin', async () => {
     const user = userEvent.setup();
     // The accounts page loads its list first; only the logout call matters here.
@@ -78,27 +64,5 @@ describe('Shell', () => {
 
     await screen.findByRole('heading', { name: 'Giriş yapın' });
     expect(session.getAccessToken()).toBeNull();
-  });
-
-  it('Shell_MenuLinkNavigation_FocusesNewPageHeading', async () => {
-    const user = userEvent.setup();
-    signIn('Customer');
-    renderApp('/');
-
-    const toggle = await screen.findByRole('button', { name: 'Menü' });
-    expect(screen.getByRole('heading', { name: 'Özet' })).not.toHaveFocus();
-    await user.click(toggle);
-    const panel = screen.getByRole('navigation', { name: 'Menü' });
-    await user.click(within(panel).getByRole('link', { name: 'Transfer' }));
-
-    expect(await screen.findByRole('heading', { name: 'Transfer' })).toHaveFocus();
-  });
-
-  it('Shell_MenuPanelClosed_StaysInDomHidden', async () => {
-    signIn('Customer');
-    renderApp('/');
-
-    const toggle = await screen.findByRole('button', { name: 'Menü' });
-    expect(document.getElementById(toggle.getAttribute('aria-controls')!)).toHaveAttribute('hidden');
   });
 });

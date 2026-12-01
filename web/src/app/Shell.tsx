@@ -4,20 +4,17 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { apiFetch } from '../api/client';
 import { session } from '../api/session';
 import { Button } from '../ui/Button';
-import { IconMenu } from '../ui/icons';
 import { menuFor, pageTitle, passwordItem, type Menu, type MenuItem } from './menu';
+import { TabBar } from './TabBar';
 import { useSession } from './useSession';
 import styles from './Shell.module.css';
 
-const MENU_PANEL_ID = 'shell-menu';
-
-function NavItem({ item, onNavigate }: { item: MenuItem; onNavigate: () => void }) {
+function NavItem({ item }: { item: MenuItem }) {
   return (
     <li>
       <NavLink
         to={item.to}
         end={item.to === '/'}
-        onClick={onNavigate}
         className={({ isActive }) => (isActive ? `${styles.item} ${styles.active}` : styles.item)}
       >
         {({ isActive }) => (
@@ -32,23 +29,23 @@ function NavItem({ item, onNavigate }: { item: MenuItem; onNavigate: () => void 
   );
 }
 
-function NavList({ menu, idPrefix, onNavigate }: { menu: Menu; idPrefix: string; onNavigate: () => void }) {
+function NavList({ menu }: { menu: Menu }) {
   return (
     <>
       {menu.groups.map((group) => (
         <div key={group.label}>
-          <p className={styles.group} id={`${idPrefix}-${group.label}`}>
+          <p className={styles.group} id={`side-${group.label}`}>
             {group.label}
           </p>
-          <ul className={styles.list} aria-labelledby={`${idPrefix}-${group.label}`}>
+          <ul className={styles.list} aria-labelledby={`side-${group.label}`}>
             {group.items.map((item) => (
-              <NavItem key={item.to} item={item} onNavigate={onNavigate} />
+              <NavItem key={item.to} item={item} />
             ))}
           </ul>
         </div>
       ))}
       <ul className={`${styles.list} ${styles.footer}`}>
-        <NavItem item={passwordItem} onNavigate={onNavigate} />
+        <NavItem item={passwordItem} />
       </ul>
     </>
   );
@@ -59,13 +56,9 @@ export function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  // Tied to the location key, so any navigation closes the menu panel.
-  const [menuOpenAt, setMenuOpenAt] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
-  const toggleRef = useRef<HTMLButtonElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const lastPath = useRef(location.pathname);
-  const menuOpen = menuOpenAt === location.key;
 
   // After client-side navigation move focus to the new page (its h1, else main); not on first render.
   useEffect(() => {
@@ -80,17 +73,6 @@ export function Shell() {
       main?.focus();
     }
   }, [location.pathname]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      setMenuOpenAt(null);
-      toggleRef.current?.focus();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
 
   async function logout() {
     setLeaving(true);
@@ -112,7 +94,7 @@ export function Shell() {
   const title = pageTitle(menu, location.pathname);
   // A pending password change hides the menu: no other page is reachable yet.
   const restricted = mustChangePassword;
-  const closeMenu = () => setMenuOpenAt(null);
+  const userName = user.fullName ?? user.email;
 
   return (
     <div className={styles.shell}>
@@ -120,55 +102,38 @@ export function Shell() {
         <nav className={`${styles.side} ${styles.glass}`} aria-label="Ana gezinme">
           <div className={styles.brand}>FinancialTransfer</div>
           <span className={styles.section}>{menu.section}</span>
-          <NavList menu={menu} idPrefix="side" onNavigate={closeMenu} />
+          <NavList menu={menu} />
         </nav>
       )}
 
       <div className={styles.column}>
         <header className={`${styles.topbar} ${styles.glass}`}>
-          <div className={styles.lead}>
-            {restricted ? null : (
-              <Button
-                ref={toggleRef}
-                className={styles.menuButton}
-                aria-expanded={menuOpen}
-                aria-controls={MENU_PANEL_ID}
-                onClick={() => setMenuOpenAt(menuOpen ? null : location.key)}
-              >
-                <IconMenu />
-                Menü
-              </Button>
-            )}
-            <div className={styles.crumb}>
-              <span className={styles.crumbSection}>{menu.section}</span>
-              {title ? (
-                <>
-                  <span className={styles.crumbSep} aria-hidden="true">
-                    /
-                  </span>
-                  <span className={styles.crumbCurrent}>{title}</span>
-                </>
-              ) : null}
-            </div>
+          <div className={styles.crumb}>
+            <span className={styles.crumbSection}>{menu.section}</span>
+            {title ? (
+              <>
+                <span className={styles.crumbSep} aria-hidden="true">
+                  /
+                </span>
+                <span className={styles.crumbCurrent}>{title}</span>
+              </>
+            ) : null}
           </div>
-          <div className={styles.user}>
-            <span className={styles.name}>{user.fullName ?? user.email}</span>
+          {/* On a phone Çıkış lives in the "Menü" sheet, unless there is no tab bar. */}
+          <div className={restricted ? styles.user : `${styles.user} ${styles.desktopOnly}`}>
+            <span className={styles.name}>{userName}</span>
             <Button busy={leaving} onClick={() => void logout()}>
               Çıkış
             </Button>
           </div>
         </header>
 
-        {restricted ? null : (
-          <nav id={MENU_PANEL_ID} className={`${styles.panel} ${styles.glass}`} aria-label="Menü" hidden={!menuOpen}>
-            <NavList menu={menu} idPrefix="panel" onNavigate={closeMenu} />
-          </nav>
-        )}
-
-        <main ref={mainRef} tabIndex={-1} className={styles.main}>
+        <main ref={mainRef} tabIndex={-1} className={restricted ? styles.main : `${styles.main} ${styles.withTabs}`}>
           <Outlet />
         </main>
       </div>
+
+      {restricted ? null : <TabBar menu={menu} userName={userName} leaving={leaving} onLogout={() => void logout()} />}
     </div>
   );
 }

@@ -4,25 +4,47 @@ test('phone390_navigatesViaMenu', async ({ page }) => {
   await login(page, demo(3), DEMO_PASSWORD);
   await expect(page.getByRole('heading', { name: 'Özet', level: 1 })).toBeVisible();
 
-  // The side navigation is hidden at 390 px; the top bar's "Menü" opens the panel.
+  // At 390 px the side menu is hidden; a bottom tab bar navigates instead.
   await expect(page.getByRole('navigation', { name: 'Ana gezinme' })).toBeHidden();
-  const menuButton = page.getByRole('button', { name: 'Menü' });
-  const panel = page.getByRole('navigation', { name: 'Menü' });
-  await expect(panel).toBeHidden();
+  const tabs = page.getByRole('navigation', { name: 'Sekmeler' });
+  await expect(tabs).toBeVisible();
+  await expect(tabs.getByRole('link', { name: 'Özet' })).toHaveAttribute('aria-current', 'page');
 
-  await menuButton.click();
-  await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
-  await panel.getByRole('link', { name: 'Transfer', exact: true }).click();
+  await tabs.getByRole('link', { name: 'Transfer' }).click();
   await expect(page).toHaveURL(/\/transfer$/);
-  await expect(page.getByRole('heading', { name: 'Transfer', level: 1 })).toBeVisible();
-  await expect(panel).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Transfer', level: 1 })).toBeFocused();
+  await expect(tabs.getByRole('link', { name: 'Transfer' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('banner')).toContainText('Transfer');
 
-  await menuButton.click();
-  await panel.getByRole('link', { name: 'Hesaplarım' }).click();
+  // An account detail keeps the Hesaplar tab selected.
+  await tabs.getByRole('link', { name: 'Hesaplar' }).click();
   await expect(page).toHaveURL(/\/hesaplar$/);
-  await expect(panel).toBeHidden();
+  await page.getByRole('main').getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/hesaplar\/[^/]+$/);
+  await expect(tabs.getByRole('link', { name: 'Hesaplar' })).toHaveAttribute('aria-current', 'page');
+
+  // "Menü" opens a sheet with the remaining pages; Escape closes it and focus returns to the tab.
+  const menuTab = tabs.getByRole('button', { name: 'Menü' });
+  const sheet = page.getByRole('dialog', { name: 'Menü' });
+  await menuTab.click();
+  await expect(sheet).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(menuTab).toBeFocused();
+
+  await menuTab.click();
+  await sheet.getByRole('link', { name: 'Toplu transfer' }).click();
+  await expect(page).toHaveURL(/\/toplu-transfer$/);
+  await expect(page.getByRole('heading', { name: 'Toplu transfer', level: 1 })).toBeVisible();
+  await expect(sheet).toBeHidden();
 
   // No horizontal page scroll at phone width.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+
+  // Çıkış lives in the sheet on a phone.
+  await menuTab.click();
+  await sheet.getByRole('button', { name: 'Çıkış' }).click();
+  await expect(page).toHaveURL(/\/giris$/);
+  await expect(tabs).toHaveCount(0);
 });

@@ -75,56 +75,6 @@
   white-space: nowrap;
 }
 
-/* phone: each row becomes a two-column card */
-@media (max-width: 639px) {
-  .table thead {
-    display: none;
-  }
-  .table,
-  .table tbody {
-    display: block;
-  }
-  .table .row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'what amount'
-      'date balance'
-      'status status';
-    gap: 2px 12px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--line);
-  }
-  .table .row td {
-    height: auto;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-  .what {
-    grid-area: what;
-    min-width: 0;
-  }
-  .amount {
-    grid-area: amount;
-  }
-  .date {
-    grid-area: date;
-    font-size: 12px;
-  }
-  .balance {
-    grid-area: balance;
-    font-size: 12px;
-  }
-  .status {
-    grid-area: status;
-    font-size: 12px;
-  }
-  .row:hover {
-    background: var(--surface2);
-  }
-}
-
 /* desktop: the date column stays put while the table scrolls sideways */
 @media (min-width: 640px) {
   .admin th:first-child,
