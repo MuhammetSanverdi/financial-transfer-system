@@ -20,10 +20,10 @@
 }
 
 /* period figures: 1px gaps over the line colour draw the dividers */
-/* flex-wrap, not grid: a leftover tile stretches instead of leaving an empty cell */
+/* always three tiles: counts side by side, all currency volumes in one tile */
 .kpis {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -31,7 +31,6 @@
   background: var(--line);
 }
 .kpi {
-  flex: 1 1 calc(50% - 1px);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -63,9 +62,19 @@
   background: var(--surface);
   color: var(--muted);
 }
+.kpiVolume {
+  grid-column: 1 / -1;
+}
+.kpiMinor {
+  font-size: 14px;
+  font-weight: 600;
+}
 @media (min-width: 600px) {
-  .kpi {
-    flex-basis: 170px;
+  .kpis {
+    grid-template-columns: 1fr 1fr 1.4fr;
+  }
+  .kpiVolume {
+    grid-column: auto;
   }
 }
 @media (min-width: 1280px) {

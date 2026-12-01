@@ -80,12 +80,13 @@ describe('TransactionsPage', () => {
     renderApp('/yonetim/islemler?from=2026-11-01&to=2026-11-30');
 
     const kpis = await screen.findByRole('region', { name: 'Göstergeler · 01.11.2026 – 30.11.2026' });
-    expect(await within(kpis).findByText('Hacim · TL')).toBeInTheDocument();
+    expect(await within(kpis).findByText('Hacim · tamamlanan')).toBeInTheDocument();
     expect(kpis).toHaveTextContent('İşlem sayısı6');
     expect(kpis).toHaveTextContent('Gerçekleşmeyen1');
     // Volumes per currency, summed in cents, never across currencies.
-    expect(within(kpis).getByText('Hacim · TL').parentElement).toHaveTextContent('100,30 ₺');
-    expect(within(kpis).getByText('Hacim · USD').parentElement).toHaveTextContent('40,00 USD');
+    const volume = within(kpis).getByText('Hacim · tamamlanan').parentElement!;
+    expect(volume).toHaveTextContent('100,30 ₺');
+    expect(volume).toHaveTextContent('40,00 USD');
     const stats = fetchMock.mock.calls.map((c) => c[0] as string).find((u) => u.includes('transaction-stats'))!;
     expect(new URL(stats, 'http://x').searchParams.get('from')).toBe('2026-11-01');
   });

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTransactionStats, type ReportRange, type TransactionStats } from '../../api/queries';
-import { currencyNames, type Currency } from '../../lib/labels';
+import type { Currency } from '../../lib/labels';
 import { fromCents, toCents } from '../../lib/money';
 import { Button } from '../../ui/Button';
 import { Money } from '../../ui/Money';
@@ -49,22 +49,30 @@ export function KpiStrip({ range, customerId, rangeLabel }: Props) {
         <div className={`${styles.kpiValue} num`}>{figure(count.format(s?.totalFailed ?? 0))}</div>
         <div className={`${styles.kpiSub} num`}>{s && total > 0 ? `${percent.format(s.totalFailed / total)} oranında` : '—'}</div>
       </div>
-      {s ? (
-        volumes(s).map((v) => (
-          <div key={v.currency} className={styles.kpi}>
-            <div className={styles.kpiLabel}>Hacim · {currencyNames[v.currency]}</div>
-            <Money amount={v.amount} currency={v.currency} inline className={styles.kpiValue} />
-            <div className={styles.kpiSub}>tamamlanan</div>
-          </div>
-        ))
-      ) : (
-        <div className={styles.kpi}>
-          <div className={styles.kpiLabel}>Hacim</div>
+      <div className={`${styles.kpi} ${styles.kpiVolume}`}>
+        <div className={styles.kpiLabel}>Hacim · tamamlanan</div>
+        {s ? (
+          <VolumeList items={volumes(s)} />
+        ) : (
           <div className={styles.kpiValue}>
             <SkeletonLine width={110} />
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </section>
+  );
+}
+
+// First currency as the headline figure, the others as small lines below it.
+function VolumeList({ items }: { items: { currency: Currency; amount: number }[] }) {
+  if (items.length === 0) return <div className={`${styles.kpiValue} num`}>—</div>;
+  const [first, ...rest] = items;
+  return (
+    <>
+      <Money amount={first.amount} currency={first.currency} inline className={styles.kpiValue} />
+      {rest.map((v) => (
+        <Money key={v.currency} amount={v.amount} currency={v.currency} inline className={styles.kpiMinor} />
+      ))}
+    </>
   );
 }
