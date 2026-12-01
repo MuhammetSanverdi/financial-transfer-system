@@ -4,7 +4,8 @@ import { Spinner } from './Spinner';
 import styles from './Button.module.css';
 
 type Props = ComponentProps<'button'> & {
-  variant?: 'primary' | 'secondary' | 'danger';
+  // danger: takes something away; positive: restores it.
+  variant?: 'primary' | 'secondary' | 'danger' | 'positive';
   size?: 'md' | 'lg';
   // Disables the button and swaps the label for a spinner without changing its width.
   busy?: boolean;
@@ -22,7 +23,7 @@ export function Button({
 }: Props) {
   const cls = [styles.button, styles[variant], size === 'lg' ? styles.lg : '', className ?? ''].filter(Boolean).join(' ');
   return (
-    <button {...rest} type={type} className={cls} disabled={disabled || busy} aria-busy={busy || undefined}>
+    <button {...rest} type={type} className={cls} disabled={disabled || busy} aria-busy={busy || undefined} data-variant={variant}>
       <span className={styles.label} data-hidden={busy || undefined}>
         {children}
       </span>

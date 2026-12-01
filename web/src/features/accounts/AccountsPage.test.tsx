@@ -45,10 +45,62 @@ describe('AccountsPage', () => {
     expect(row).toHaveTextContent('23.030,96 ₺');
     expect(row).toHaveTextContent('Aktif');
     expect(screen.getByRole('link', { name: 'Eski' }).closest('tr')).toHaveTextContent('Pasif');
-    expect(screen.getByText('2 hesap')).toBeInTheDocument();
+    expect(screen.getByText('1 aktif · 1 pasif hesap')).toBeInTheDocument();
 
     await user.click(within(row).getByRole('button', { name: 'Vadesiz TL hesap numarasını kopyala' }));
     expect(await navigator.clipboard.readText()).toBe('1000200030004821');
     expect(await screen.findByText('Hesap numarası kopyalandı')).toBeInTheDocument();
+  });
+
+  it('AccountsPage_ManyAccounts_ActiveSectionFirst_PassiveFoldedAndSorted', async () => {
+    const user = userEvent.setup();
+    const passive = Array.from({ length: 4 }, (_, i) =>
+      account({ id: `p${i}`, name: `Pasif ${i}`, status: 'Passive', currency: i === 0 ? 'EUR' : 'TRY', balance: i }),
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        routeFetch({
+          'GET /api/accounts/me': json({
+            data: [
+              passive[0],
+              account({ id: 'eur', name: 'Euro', currency: 'EUR', balance: 900 }),
+              passive[1],
+              account({ id: 'small', name: 'Küçük TL', balance: 5 }),
+              passive[2],
+              account({ id: 'big', name: 'Büyük TL', balance: 500 }),
+              passive[3],
+            ],
+          }),
+        }),
+      ),
+    );
+    renderApp('/hesaplar');
+
+    // Active: TL before EUR, the larger TL balance first.
+    const activePanel = (await screen.findByRole('heading', { name: 'Aktif hesaplar (3)' })).closest('section')!;
+    const names = (el: HTMLElement) => within(el).getAllByRole('link').map((l) => l.textContent);
+    expect(names(activePanel)).toEqual(['Büyük TL', 'Küçük TL', 'Euro']);
+    expect(screen.getByText('3 aktif · 4 pasif hesap')).toBeInTheDocument();
+
+    // More than three passive accounts start folded; TL ones (larger balance first) before EUR.
+    const summary = screen.getByText('Pasif hesaplar (4)');
+    const fold = summary.closest('details')!;
+    expect(fold).not.toHaveAttribute('open');
+    expect(names(fold)).toEqual(['Pasif 3', 'Pasif 2', 'Pasif 1', 'Pasif 0']);
+    await user.click(summary);
+    expect(fold).toHaveAttribute('open');
+  });
+
+  it('AccountsPage_OnlyPassive_ShowsEmptyActiveSection_AndOpenFold', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(routeFetch({ 'GET /api/accounts/me': json({ data: [account({ status: 'Passive', name: 'Eski' })] }) })),
+    );
+    renderApp('/hesaplar');
+
+    expect(await screen.findByRole('heading', { name: 'Aktif hesaplar (0)' })).toBeInTheDocument();
+    expect(screen.getByText('Aktif hesabınız yok.')).toBeInTheDocument();
+    expect(screen.getByText('Pasif hesaplar (1)').closest('details')).toHaveAttribute('open');
   });
 });

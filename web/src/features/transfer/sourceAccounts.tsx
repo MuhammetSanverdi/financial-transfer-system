@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { useMyAccounts, type Account } from '../../api/queries';
 import { maskAccountNumber } from '../../lib/accountNumber';
+import { sortAccounts } from '../../lib/accounts';
 import { formatMoney } from '../../lib/money';
 import { EmptyState } from '../../ui/EmptyState';
 import type { SelectOption } from '../../ui/Select';
@@ -14,7 +15,7 @@ export const DESCRIPTION_MAX = 250;
 // Only active own accounts can send money.
 export function useSourceAccounts() {
   const accounts = useMyAccounts();
-  const active = (accounts.data ?? []).filter((a) => a.status === 'Active');
+  const active = sortAccounts(accounts.data ?? []).filter((a) => a.status === 'Active');
   return { accounts, active };
 }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useMyAccounts, type ReportPeriod } from '../../api/queries';
+import { sortAccounts } from '../../lib/accounts';
 import { oneOf } from '../../lib/oneOf';
 import { useSession } from '../../app/useSession';
 import { DatePicker } from '../../ui/DatePicker';
@@ -79,7 +80,7 @@ export function ReportsPage() {
   }
 
   const reportScope = isAdmin ? { accountId: scope.accountId, customerId: scope.customer?.id } : { accountId: scope.accountId };
-  const statementAccount = scope.accountId || (isAdmin ? '' : (accounts.data?.[0]?.id ?? ''));
+  const statementAccount = scope.accountId || (isAdmin ? '' : (sortAccounts(accounts.data ?? [])[0]?.id ?? ''));
 
   let body;
   if (!isAdmin && accounts.isPending) body = <TabSkeleton tab={tab} period={period} onPeriod={(p) => update({ period: p })} />;

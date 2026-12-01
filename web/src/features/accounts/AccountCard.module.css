@@ -114,6 +114,13 @@
 .hero {
   min-height: 176px;
 }
+/* a passive account stays readable but steps back */
+.passive {
+  background: var(--surface);
+}
+.passive > * {
+  opacity: 0.6;
+}
 .hero .name {
   font-size: 18px;
   white-space: normal;
@@ -150,18 +157,21 @@
 .cards {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 82%;
+  grid-auto-columns: 85%;
   gap: 12px;
   /* bleeds to the screen edge so the next card peeks in */
   margin: 0 calc(-1 * var(--gutter, 16px));
-  padding: 2px var(--gutter, 16px) 6px;
+  padding: 4px var(--gutter, 16px) 6px;
   overflow-x: auto;
+  list-style: none;
+  scroll-behavior: smooth;
   scroll-snap-type: x mandatory;
   scroll-padding: 0 var(--gutter, 16px);
+  /* hidden, still scrollable by swipe, trackpad and shift+wheel */
   scrollbar-width: none;
 }
-.cards {
-  list-style: none;
+.cards::-webkit-scrollbar {
+  display: none;
 }
 .cardItem {
   display: flex;
@@ -173,30 +183,22 @@
 .cardItem:has(> .add) {
   display: contents;
 }
-.cards::-webkit-scrollbar {
-  display: none;
-}
 .cards > li,
 .cards > li > .add {
   scroll-snap-align: start;
 }
 @media (min-width: 600px) {
   .cards {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: 0;
-    padding: 0;
-    overflow: visible;
+    grid-auto-columns: 272px;
+    /* room for the focus ring, which the scroller would clip */
+    margin: 0 -4px;
+    padding: 4px 4px 6px;
+    scroll-padding: 0 4px;
   }
 }
-@media (min-width: 1024px) {
+@media (prefers-reduced-motion: reduce) {
   .cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1280px) {
-  .cards {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    scroll-behavior: auto;
   }
 }
 

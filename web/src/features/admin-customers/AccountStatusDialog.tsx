@@ -49,7 +49,7 @@ export function AccountStatusDialog({ account, onClose }: Props) {
       title={`${masked} numaralı hesabı ${verb} yap?`}
       description={toPassive ? 'Pasif hesaptan ve pasif hesaba para hareketi yapılamaz.' : 'Hesap yeniden para hareketlerine açılır.'}
       confirmLabel={toPassive ? 'Pasif yap' : 'Aktif yap'}
-      variant={toPassive ? 'danger' : 'primary'}
+      variant={toPassive ? 'danger' : 'positive'}
       busy={setStatus.isPending}
       onConfirm={confirm}
       onClose={onClose}

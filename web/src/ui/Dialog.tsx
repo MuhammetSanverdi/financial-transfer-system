@@ -16,7 +16,7 @@ type Props = {
   initialFocus?: 'cancel' | 'confirm' | 'content';
   // "alertdialog" for confirmations of money or destructive actions.
   role?: 'dialog' | 'alertdialog';
-  variant?: 'primary' | 'danger';
+  variant?: 'primary' | 'danger' | 'positive';
   // While the action runs: both buttons disabled, Escape and outside clicks ignored.
   busy?: boolean;
   onConfirm: () => void;

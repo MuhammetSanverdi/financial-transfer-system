@@ -15,5 +15,6 @@ test('login_demoCustomer_seesOverviewMatchingApi', async ({ page, apiRequest }) 
     await expect(row).toContainText(formatAmount(account.balance));
     await expect(row).toContainText(account.accountNumber.slice(-4));
   }
-  await expect(page.getByText(`${accounts.length} hesap`, { exact: false }).first()).toBeVisible();
+  const active = accounts.filter((a) => a.status === 'Active').length;
+  await expect(page.getByText(`${active} aktif hesap`, { exact: false }).first()).toBeVisible();
 });

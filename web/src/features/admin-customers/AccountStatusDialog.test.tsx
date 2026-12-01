@@ -56,6 +56,30 @@ describe('AccountStatusDialog', () => {
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
+  it('AccountStatusDialog_Buttons_DangerToPassivate_PositiveToActivate', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/customers/c1': json({
+          data: { ...customer('Active'), accounts: [account({ id: 'a1' }), account({ id: 'a2', status: 'Passive', accountNumber: '1000200030009999' })] },
+        }),
+      }),
+    );
+    renderApp('/yonetim/musteriler/c1');
+
+    const passivate = await screen.findByRole('button', { name: 'Pasif yap, •••• 4821' });
+    const activate = screen.getByRole('button', { name: 'Aktif yap, •••• 9999' });
+    expect(passivate).toHaveAttribute('data-variant', 'danger');
+    expect(activate).toHaveAttribute('data-variant', 'positive');
+
+    await user.click(activate);
+    const dialog = screen.getByRole('alertdialog', { name: '•••• 9999 numaralı hesabı aktif yap?' });
+    expect(within(dialog).getByRole('button', { name: 'Aktif yap' })).toHaveAttribute('data-variant', 'positive');
+    await user.keyboard('{Escape}');
+    await user.click(passivate);
+    expect(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Pasif yap' })).toHaveAttribute('data-variant', 'danger');
+  });
+
   it('AccountStatusDialog_Conflict_ShowsRefreshToastAndRefetches', async () => {
     const user = userEvent.setup();
     let gets = 0;

@@ -12,6 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleCheck,
+  CirclePause,
+  CirclePlay,
   Clock,
   Copy,
   Download,
@@ -69,3 +71,5 @@ export const IconDownload = icon(Download, 18);
 export const IconPrint = icon(Printer, 18);
 export const IconLogout = icon(LogOut, 18);
 export const IconCash = icon(Banknote, 18);
+export const IconPause = icon(CirclePause, 16);
+export const IconResume = icon(CirclePlay, 16);

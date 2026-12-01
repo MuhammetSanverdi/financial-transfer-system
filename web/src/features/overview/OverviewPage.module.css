@@ -203,9 +203,39 @@
   color: var(--muted);
 }
 
-/* the add card fills a free grid cell; on a phone and at three columns it is left out (doubled to beat .card) */
-.addCard.addCard {
+/* prev/next for the card row: desktop only, touch screens swipe */
+.headActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.arrows {
   display: none;
+  gap: 4px;
+}
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface2);
+  color: var(--ink);
+  cursor: pointer;
+}
+.arrow:hover:not(:disabled) {
+  background: var(--surface3);
+}
+.arrow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.arrow:disabled {
+  color: var(--muted);
+  opacity: 0.4;
+  cursor: default;
 }
 
 @media (min-width: 600px) {
@@ -222,9 +252,6 @@
     grid-template-columns: repeat(4, minmax(0, 112px));
     justify-content: start;
     gap: 12px;
-  }
-  .addCard.addCard {
-    display: flex;
   }
 }
 @media (min-width: 600px) and (max-width: 1023.98px) {
@@ -245,6 +272,9 @@
   }
 }
 @media (min-width: 1024px) {
+  .arrows {
+    display: flex;
+  }
   .hero {
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -253,9 +283,6 @@
   .actions {
     grid-template-columns: repeat(4, 92px);
     gap: 8px;
-  }
-  .addCard.addCard {
-    display: none;
   }
   .split {
     grid-template-columns: minmax(0, 1fr) 320px;
@@ -268,9 +295,6 @@
 @media (min-width: 1280px) {
   .heroFigure {
     font-size: 44px;
-  }
-  .addCard.addCard {
-    display: flex;
   }
   .split {
     grid-template-columns: minmax(0, 1fr) 360px;

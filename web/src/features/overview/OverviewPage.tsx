@@ -1,5 +1,5 @@
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { apiFetch } from '../../api/client';
 import {
@@ -11,12 +11,13 @@ import {
   type HistoryPage,
   type SummaryReport,
 } from '../../api/queries';
+import { CURRENCY_ORDER, sortAccounts } from '../../lib/accounts';
 import { lastDays } from '../../lib/dates';
 import { currencyNames, type Currency } from '../../lib/labels';
 import { formatSigned, fromCents, toCents } from '../../lib/money';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
-import { IconBatch, IconChart, IconPlus, IconRight, IconSend } from '../../ui/icons';
+import { IconBatch, IconChart, IconLeft, IconPlus, IconRight, IconSend } from '../../ui/icons';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
 import { Bone, SkeletonRegion } from '../../ui/Skeleton';
@@ -28,7 +29,6 @@ import { useSendMoney } from '../transfer/SendMoney';
 import page from '../../app/Page.module.css';
 import styles from './OverviewPage.module.css';
 
-const CURRENCY_ORDER: Currency[] = ['TRY', 'USD', 'EUR'];
 // Newest rows per account, and how many of the merged list the overview shows.
 const PER_ACCOUNT = 5;
 const RECENT_COUNT = 8;
@@ -103,9 +103,9 @@ function Filled({ accounts, now, onOpenAccount }: { accounts: Account[] | undefi
       <AccountsSection>
         {[
           ...(accounts
-            ? accounts.map((a) => <AccountCard key={a.id} account={a} />)
+            ? sortAccounts(accounts).map((a) => <AccountCard key={a.id} account={a} />)
             : [<AccountCardSkeleton key="a" />, <AccountCardSkeleton key="b" />]),
-          <AddAccountCard key="add" onClick={onOpenAccount} className={styles.addCard} />,
+          <AddAccountCard key="add" onClick={onOpenAccount} />,
         ]}
       </AccountsSection>
 
@@ -150,18 +150,55 @@ function BalanceHeroSkeleton() {
   );
 }
 
+// Whether a sideways scroller has more to show on either side; rechecked on scroll, resize and new items.
+function useRowEdges(itemCount: number) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [edges, setEdges] = useState({ prev: false, next: false });
+  const update = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const prev = el.scrollLeft > 1;
+    const next = el.scrollLeft < el.scrollWidth - el.clientWidth - 1;
+    setEdges((e) => (e.prev === prev && e.next === next ? e : { prev, next }));
+  }, []);
+  useEffect(() => {
+    update();
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [update, itemCount]);
+  // One visible width per step; snapping lands it on a card.
+  const step = (dir: 1 | -1) => ref.current?.scrollBy?.({ left: dir * ref.current.clientWidth });
+  return { ref, edges, update, step };
+}
+
 function AccountsSection({ children }: { children: ReactNode[] }) {
+  const { ref, edges, update, step } = useRowEdges(children.length);
   return (
     <section aria-labelledby="overview-accounts">
       <div className={styles.sectionHead}>
         <h2 id="overview-accounts" className={styles.sectionTitle}>
           Hesaplarım
         </h2>
-        <Link to="/hesaplar" className={styles.link}>
-          Tümü <IconRight size={16} />
-        </Link>
+        <div className={styles.headActions}>
+          <div className={styles.arrows}>
+            <button type="button" className={styles.arrow} aria-label="Önceki hesaplar" disabled={!edges.prev} onClick={() => step(-1)}>
+              <IconLeft size={16} />
+            </button>
+            <button type="button" className={styles.arrow} aria-label="Sonraki hesaplar" disabled={!edges.next} onClick={() => step(1)}>
+              <IconRight size={16} />
+            </button>
+          </div>
+          <Link to="/hesaplar" className={styles.link}>
+            Tümü <IconRight size={16} />
+          </Link>
+        </div>
       </div>
-      <AccountCards label="Hesap kartları">{children}</AccountCards>
+      <AccountCards label="Hesap kartları" ref={ref} onScroll={update}>
+        {children}
+      </AccountCards>
     </section>
   );
 }
@@ -257,7 +294,7 @@ function BalanceHero({ accounts, summary }: { accounts: Account[]; summary: UseQ
 
   return (
     <div className={styles.balances}>
-      <p className={`${styles.heroLabel} num`}>Bakiyeler · {accounts.length} hesap</p>
+      <p className={`${styles.heroLabel} num`}>Bakiyeler · {accounts.filter((a) => a.status === 'Active').length} aktif hesap</p>
       <Money amount={big.total} currency={main} inline className={styles.heroFigure} />
       {others.length > 0 ? (
         <ul className={styles.pills} aria-label="Diğer para birimleri">
@@ -311,7 +348,9 @@ export function QuickActions({ onOpenAccount }: { onOpenAccount: () => void }) {
   );
 }
 
-function RecentActivity({ accounts }: { accounts: Account[] }) {
+function RecentActivity({ accounts: all }: { accounts: Account[] }) {
+  // Active accounts only: one request per account, and a customer may have many closed ones.
+  const accounts = all.filter((a) => a.status === 'Active');
   // Same keys as the account pages' short history, so a transfer's invalidation refreshes these too.
   const histories = useQueries({
     queries: accounts.map((a) => ({

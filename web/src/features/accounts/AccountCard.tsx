@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Link } from 'react-router';
 import type { Account } from '../../api/queries';
 import { accountStatusLabels, currencyNames } from '../../lib/labels';
@@ -26,9 +26,10 @@ export function AccountCard({ account: a, variant = 'tile' }: Props) {
     </Link>
   );
   const tag = hero || a.status !== 'Active' ? accountStatusLabels[a.status] : a.currency;
+  const cls = [styles.card, hero ? styles.hero : a.status !== 'Active' ? styles.passive : ''].filter(Boolean).join(' ');
 
   return (
-    <div className={hero ? `${styles.card} ${styles.hero}` : styles.card}>
+    <div className={cls}>
       <div className={styles.top}>
         <div className={styles.ident}>
           {name}
@@ -79,10 +80,17 @@ export function AddAccountCard({ onClick, className }: { onClick: () => void; cl
   );
 }
 
-/** Cards side by side: a snapping row on a phone, a grid from 600px. Each child is wrapped in a list item. */
-export function AccountCards({ label, children }: { label: string; children: ReactNode[] }) {
+type CardsProps = {
+  label: string;
+  children: ReactNode[];
+  ref?: Ref<HTMLUListElement>;
+  onScroll?: () => void;
+};
+
+/** Cards in one snapping row that scrolls sideways at every width. Each child is wrapped in a list item. */
+export function AccountCards({ label, children, ref, onScroll }: CardsProps) {
   return (
-    <ul className={styles.cards} aria-label={label}>
+    <ul ref={ref} className={styles.cards} aria-label={label} onScroll={onScroll}>
       {children.map((child, i) => (
         <li key={i} className={styles.cardItem}>
           {child}

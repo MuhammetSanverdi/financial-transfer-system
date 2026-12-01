@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { session } from '../../api/session';
@@ -96,7 +96,7 @@ describe('OverviewPage', () => {
 
     // TRY is the big figure (two accounts summed in cents); USD is its own pill, never added to it.
     const balances = await screen.findByRole('region', { name: 'Bakiyeler' });
-    expect(balances).toHaveTextContent('Bakiyeler · 3 hesap');
+    expect(balances).toHaveTextContent('Bakiyeler · 3 aktif hesap');
     expect(within(balances).getByText('0,30')).toHaveAttribute('data-tone', 'ink');
     expect(within(screen.getByRole('list', { name: 'Diğer para birimleri' })).getByRole('listitem')).toHaveTextContent('50,00 USD');
     // The main currency's last 30 days in the hero.
@@ -127,6 +127,58 @@ describe('OverviewPage', () => {
     const days = (Date.parse(params.get('to')!) - Date.parse(params.get('from')!)) / 86_400_000;
     expect(days).toBe(29);
     expect(fetchMock.mock.calls.map((c) => c[0])).toContain('/api/accounts/try1/transactions?PageSize=5');
+  });
+
+  it('OverviewPage_ManyAccounts_OneScrollingRow_ActiveFirstThenPassive_AddLast', async () => {
+    const user = userEvent.setup();
+    const passive = Array.from({ length: 5 }, (_, i) => account({ id: `p${i}`, name: `Pasif ${i}`, status: 'Passive' }));
+    const empty = json({ data: { items: [], nextCursor: null, hasMore: false } });
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/accounts/me': json({
+          data: [passive[0], account({ id: 'eur', name: 'Euro', currency: 'EUR', balance: 9 }), ...passive.slice(1), account({ id: 'try', balance: 1 })],
+        }),
+        'GET /api/reports/summary': json({ data: summary }),
+        ...Object.fromEntries(['eur', 'try', ...passive.map((p) => p.id)].map((id) => [`GET /api/accounts/${id}/transactions`, empty])),
+      }),
+    );
+    renderApp('/');
+
+    const balances = await screen.findByRole('region', { name: 'Bakiyeler' });
+    expect(balances).toHaveTextContent('Bakiyeler · 2 aktif hesap');
+
+    // Every account in one row: active ones first (TL before EUR), then the passive ones, then "Yeni hesap aç".
+    const row = screen.getByRole('list', { name: 'Hesap kartları' });
+    const items = within(row).getAllByRole('listitem');
+    expect(items).toHaveLength(8);
+    expect(items.slice(0, 7).map((li) => within(li).getByRole('link').textContent)).toEqual([
+      'Vadesiz TL',
+      'Euro',
+      'Pasif 0',
+      'Pasif 1',
+      'Pasif 2',
+      'Pasif 3',
+      'Pasif 4',
+    ]);
+    expect(items[2]).toHaveTextContent('Pasif');
+    expect(within(items[7]).getByRole('button', { name: 'Yeni hesap aç' })).toBeInTheDocument();
+
+    // Arrows follow the scroll position; at the start only "next" works.
+    const prev = screen.getByRole('button', { name: 'Önceki hesaplar' });
+    const next = screen.getByRole('button', { name: 'Sonraki hesaplar' });
+    Object.defineProperties(row, { scrollWidth: { value: 2000 }, clientWidth: { value: 800 } });
+    row.scrollBy = vi.fn();
+    fireEvent.scroll(row);
+    expect(prev).toBeDisabled();
+    expect(next).toBeEnabled();
+    await user.click(next);
+    expect(row.scrollBy).toHaveBeenCalledWith({ left: 800 });
+
+    row.scrollLeft = 1200;
+    fireEvent.scroll(row);
+    expect(prev).toBeEnabled();
+    expect(next).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Tümü' })).toHaveAttribute('href', '/hesaplar');
   });
 
   it('OverviewPage_QuickActions_OpenTheRightThings', async () => {

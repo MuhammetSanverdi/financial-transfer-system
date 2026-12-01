@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useCustomerAccounts, useCustomerSearch, useMyAccounts, type Account } from '../../api/queries';
-import { currencyNames } from '../../lib/labels';
+import { sortAccounts } from '../../lib/accounts';
+import { accountStatusLabels, currencyNames } from '../../lib/labels';
 import { maskAccountNumber } from '../../lib/accountNumber';
 import { useSession } from '../../app/useSession';
 import { Combobox } from '../../ui/Combobox';
@@ -23,10 +24,11 @@ type Props = {
 
 const ALL = '';
 
+// Active accounts first (see sortAccounts); a passive one says so in its label.
 function accountOptions(accounts: Account[], allLabel: string | null): SelectOption[] {
-  const options = accounts.map((a) => ({
+  const options = sortAccounts(accounts).map((a) => ({
     value: a.id,
-    label: `${a.name} · ${currencyNames[a.currency]}`,
+    label: `${a.name} · ${currencyNames[a.currency]}${a.status === 'Active' ? '' : ` · ${accountStatusLabels[a.status]}`}`,
     meta: maskAccountNumber(a.accountNumber),
   }));
   return allLabel ? [{ value: ALL, label: allLabel }, ...options] : options;
@@ -49,7 +51,7 @@ function CustomerPicker({ scope, onChange, requireAccount }: Props) {
     );
   if (list.length < 2 && !requireAccount) return null;
   const options = accountOptions(list, requireAccount ? null : 'Tüm hesaplarım');
-  const value = scope.accountId || (requireAccount ? (list[0]?.id ?? '') : ALL);
+  const value = scope.accountId || (requireAccount ? (sortAccounts(list)[0]?.id ?? '') : ALL);
   return (
     <div className={styles.scope}>
       <Select label="Hesap" value={value} options={options} onChange={(id) => onChange({ ...scope, accountId: id })} />

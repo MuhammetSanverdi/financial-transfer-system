@@ -89,3 +89,51 @@
   font-size: 15px;
   font-weight: 600;
 }
+
+/* passive rows step back */
+.passive .name {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* the passive accounts as a foldable panel */
+.fold {
+  min-width: 0;
+  overflow: clip;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.foldHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 18px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.foldHead::-webkit-details-marker {
+  display: none;
+}
+.foldHead:hover {
+  color: var(--ink);
+}
+.foldHead:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.fold[open] > .foldHead {
+  border-bottom: 1px solid var(--line);
+}
+.foldIcon {
+  display: grid;
+  transition: transform 160ms;
+}
+.fold[open] .foldIcon {
+  transform: rotate(180deg);
+}

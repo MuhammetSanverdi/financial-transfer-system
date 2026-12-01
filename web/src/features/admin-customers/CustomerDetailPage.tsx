@@ -5,10 +5,12 @@ import { useCustomer, type Account } from '../../api/queries';
 import { BackLink } from '../../app/BackLink';
 import { NotFound } from '../../app/NotFound';
 import { maskAccountNumber } from '../../lib/accountNumber';
+import { sortAccounts } from '../../lib/accounts';
 import { formatDay } from '../../lib/dates';
 import { accountStatusLabels } from '../../lib/labels';
 import { Button } from '../../ui/Button';
 import { EmptyState } from '../../ui/EmptyState';
+import { IconPause, IconResume } from '../../ui/icons';
 import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
 import { AccountNumber } from '../accounts/AccountNumber';
@@ -110,7 +112,7 @@ export function CustomerDetailPage() {
                 </tr>
               </thead>
               <tbody>
-                {c.accounts.map((a) => (
+                {sortAccounts(c.accounts).map((a) => (
                   <tr key={a.id} className={stack.row}>
                     <td className={`${stack.lead} ${stack.tall}`}>
                       <Link to={`/hesaplar/${a.id}`} className={styles.name}>
@@ -126,9 +128,11 @@ export function CustomerDetailPage() {
                     </td>
                     <td className={`${styles.right} ${styles.action} ${stack.full}`}>
                       <Button
+                        variant={a.status === 'Active' ? 'danger' : 'positive'}
                         aria-label={`${a.status === 'Active' ? 'Pasif yap' : 'Aktif yap'}, ${maskAccountNumber(a.accountNumber)}`}
                         onClick={() => setStatusFor(a)}
                       >
+                        {a.status === 'Active' ? <IconPause /> : <IconResume />}
                         {a.status === 'Active' ? 'Pasif yap' : 'Aktif yap'}
                       </Button>
                     </td>
