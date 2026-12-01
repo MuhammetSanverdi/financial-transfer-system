@@ -59,12 +59,15 @@ test('admin_passivatesAccount_transferToItFails', async ({ admin, customer }) =>
   await navigate(page, '/');
   const before = mainTry(await api.myAccounts());
   const description = unique('e2e passive');
-  const dialog = await fillTransfer(page, before, created.accountNumber, 5, description);
-  await expect(page.getByText('Alıcı hesap pasif; transfer gerçekleşmeyebilir.')).toBeVisible();
+  const dialog = await fillTransfer(page, before, created.accountNumber, 5, description, {
+    checkForm: (form) => expect(form.getByText('Alıcı hesap pasif; transfer gerçekleşmeyebilir.')).toBeVisible(),
+  });
   await dialog.getByRole('button', { name: 'Onayla ve gönder' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Transfer gerçekleşmedi' })).toBeVisible();
-  await expect(page.getByText('Gerçekleşmedi · hesap pasif')).toBeVisible();
+  const failed = page.getByRole('dialog', { name: 'Transfer gerçekleşmedi' });
+  await expect(failed).toBeVisible();
+  await expect(failed.getByText('Gerçekleşmedi · hesap pasif')).toBeVisible();
+  await failed.getByRole('button', { name: 'Kapat', exact: true }).click();
   expect((await api.account(before.id)).balance).toBeCloseTo(before.balance, 2);
   const rows = (await api.history(before.id)).items.filter((t) => t.description === description);
   expect(rows).toHaveLength(1);

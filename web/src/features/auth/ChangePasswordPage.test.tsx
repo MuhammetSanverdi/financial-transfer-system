@@ -92,12 +92,12 @@ describe('ChangePasswordPage', () => {
   it('ChangePassword_Success_StoresTokensAndContinuesToNext', async () => {
     signIn('Customer', true);
     fetchMock.mockResolvedValueOnce(json({ data: { ...loginResponse('Customer'), accessToken: 'fresh' } }));
-    const router = renderApp('/sifre-degistir?next=%2Ftransfer');
+    const router = renderApp('/sifre-degistir?next=%2Ftoplu-transfer');
 
     await fill('Gecici123!', 'Yeni1234!', 'Yeni1234!');
 
-    await screen.findByRole('heading', { name: 'Transfer' });
-    expect(router.state.location.pathname).toBe('/transfer');
+    await screen.findByRole('heading', { name: 'Toplu transfer' });
+    expect(router.state.location.pathname).toBe('/toplu-transfer');
     expect(session.getAccessToken()).toBe('fresh');
     expect(session.mustChangePassword()).toBe(false);
     const [path, init] = fetchMock.mock.calls[0] as [string, RequestInit];

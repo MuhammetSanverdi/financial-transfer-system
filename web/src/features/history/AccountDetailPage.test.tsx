@@ -69,7 +69,7 @@ describe('AccountDetailPage', () => {
     // The owner sees the full number here.
     expect(screen.getByText('1000 2000 3000 4821')).toBeInTheDocument();
     expect(screen.getByText('23.030,96')).toHaveAttribute('data-tone', 'ink');
-    expect(screen.getByRole('button', { name: 'Para gönder' })).toHaveAttribute('aria-haspopup', 'dialog');
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Para gönder' })).toHaveAttribute('aria-haspopup', 'dialog');
 
     const out = await screen.findByRole('link', { name: 'Giden transfer' });
     expect(out).toHaveAttribute('href', '/islemler/TX-0001');

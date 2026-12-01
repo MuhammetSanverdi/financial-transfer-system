@@ -10,11 +10,23 @@ test('phone390_navigatesViaMenu', async ({ page }) => {
   await expect(tabs).toBeVisible();
   await expect(tabs.getByRole('link', { name: 'Özet' })).toHaveAttribute('aria-current', 'page');
 
-  await tabs.getByRole('link', { name: 'Transfer' }).click();
-  await expect(page).toHaveURL(/\/transfer$/);
-  await expect(page.getByRole('heading', { name: 'Transfer', level: 1 })).toBeFocused();
-  await expect(tabs.getByRole('link', { name: 'Transfer' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('banner')).toContainText('Transfer');
+  await tabs.getByRole('link', { name: 'Raporlar' }).click();
+  await expect(page).toHaveURL(/\/raporlar$/);
+  await expect(page.getByRole('heading', { name: 'Raporlar', level: 1 })).toBeFocused();
+  await expect(tabs.getByRole('link', { name: 'Raporlar' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('banner')).toContainText('Raporlar');
+
+  // "Gönder" is an action, not a page: it opens the transfer sheet over the current page.
+  const sendTab = tabs.getByRole('button', { name: 'Para gönder' });
+  await expect(sendTab).toHaveText('Gönder');
+  await expect(sendTab).not.toHaveAttribute('aria-current');
+  await sendTab.click();
+  const transfer = page.getByRole('dialog', { name: 'Para gönder' });
+  await expect(transfer.getByLabel('Alıcı hesap numarası')).toBeVisible();
+  await expect(page).toHaveURL(/\/raporlar$/);
+  await page.keyboard.press('Escape');
+  await expect(transfer).toBeHidden();
+  await expect(sendTab).toBeFocused();
 
   // An account detail keeps the Hesaplar tab selected.
   await tabs.getByRole('link', { name: 'Hesaplar' }).click();

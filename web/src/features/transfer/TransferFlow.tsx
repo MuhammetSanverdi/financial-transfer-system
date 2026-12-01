@@ -11,23 +11,36 @@ import { IconCheck } from '../../ui/icons';
 import { Money } from '../../ui/Money';
 import { StepModal } from '../../ui/StepModal';
 import { FOCUSABLE } from '../../ui/modal';
-import { Panel } from '../../ui/Panel';
 import { Select } from '../../ui/Select';
-import { CONFIRM_DESCRIPTION, ConfirmSummary, ConfirmTransferDialog, confirmStep, type SummaryRow } from './ConfirmTransferDialog';
+import { CONFIRM_DESCRIPTION, ConfirmSummary, confirmStep, type SummaryRow } from './ConfirmTransferDialog';
 import { DESCRIPTION_MAX, initialSource, RefreshWarning, sourceOptions, UncertainNote } from './sourceAccounts';
 import { TransferResult } from './TransferResult';
 import type { TransferErrors, TransferIntent } from './useTransferIntent';
 import styles from './Transfer.module.css';
+
+/** The form's values; held by SendMoneyProvider so they outlive the modal. */
+export type TransferDraft = {
+  // null until chosen or sent: the preselection (`initialSourceId`, a single account) applies.
+  sourceId: string | null;
+  target: string;
+  amountText: string;
+  description: string;
+};
+
+export const emptyDraft: TransferDraft = { sourceId: null, target: '', amountText: '', description: '' };
 
 type Props = {
   // Active own accounts; the caller gates on the accounts data being there.
   accounts: Account[];
   initialSourceId: string | null;
   intent: TransferIntent;
+  draft: TransferDraft;
+  setDraft: (update: (draft: TransferDraft) => TransferDraft) => void;
   // A background refetch failed; the flow (and its intent) stays.
   refreshFailed?: boolean;
-  // Rendered as the steps of a modal (form → confirm → result) instead of a page form with a confirm dialog.
-  modal?: { onClose: () => void; returnFocus: RefObject<HTMLElement | null> };
+  onClose: () => void;
+  // The control that opened the modal; focus returns there.
+  returnFocus: RefObject<HTMLElement | null>;
 };
 
 type Step = 'form' | 'confirm' | 'succeeded' | 'failed';
@@ -46,13 +59,13 @@ function exceedsBalance(account: Account | undefined, amount: number | null): bo
   return account !== undefined && amount !== null && toCents(amount) > toCents(account.balance);
 }
 
-/** The transfer form, its confirmation and outcome; used by the /transfer page and the "Para gönder" modal. */
-export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed = false, modal }: Props) {
-  const [sourceId, setSourceId] = useState(() => initialSource(accounts, initialSourceId));
-  const [target, setTarget] = useState('');
-  const [amountText, setAmountText] = useState('');
-  const [description, setDescription] = useState('');
-  const [lookupNumber, setLookupNumber] = useState<string | null>(null);
+/** The "Para gönder" modal's steps: form → confirm → outcome. */
+export function TransferFlow({ accounts, initialSourceId, intent, draft, setDraft, refreshFailed = false, onClose, returnFocus }: Props) {
+  const { target, amountText, description } = draft;
+  const sourceId = draft.sourceId ?? initialSource(accounts, initialSourceId);
+  const set = (field: keyof TransferDraft, value: string) => setDraft((d) => ({ ...d, [field]: value }));
+  // A restored draft looks its recipient up again.
+  const [lookupNumber, setLookupNumber] = useState<string | null>(() => (isValidAccountNumber(target) ? target : null));
   const lookup = useAccountLookup(lookupNumber);
   const { errors, setErrors } = intent;
   const titleId = useId();
@@ -71,15 +84,14 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
   else if (intent.state === 'failed' && result) step = 'failed';
   else if (confirm && request && sent) step = 'confirm';
 
-  // A new modal step is announced by moving focus: its heading, or "Vazgeç" on the money confirmation.
-  const inModal = modal !== undefined;
+  // A new step is announced by moving focus: its heading, or "Vazgeç" on the money confirmation.
   const shownStep = useRef(step);
   useEffect(() => {
-    if (!inModal || shownStep.current === step) return;
+    if (shownStep.current === step) return;
     shownStep.current = step;
     const to = step === 'confirm' ? bodyRef.current?.querySelector<HTMLElement>('[data-step-focus]') : document.getElementById(titleId);
     to?.focus();
-  }, [inModal, step, titleId]);
+  }, [step, titleId]);
 
   // Any edit is a new intent. A failed outcome already dropped its key; keep its reason on screen while editing.
   function edited(field: keyof TransferErrors) {
@@ -89,7 +101,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
 
   function changeTarget(value: string) {
     const digits = value.replace(/\D/g, '').slice(0, 16);
-    setTarget(digits);
+    set('target', digits);
     edited('target');
     // A complete number is looked up right away, without waiting for blur.
     setLookupNumber(isValidAccountNumber(digits) ? digits : null);
@@ -111,21 +123,14 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
     if (!amount.ok) next.amount = amount.message;
     setErrors(next);
     if (!source || !amount.ok || Object.keys(next).length > 0) return;
+    // Pinned, so a reopened draft keeps the body even if another preselection is asked for.
+    set('sourceId', source.id);
     intent.open({
       sourceAccountId: source.id,
       targetAccountNumber: target,
       amount: amount.value,
       description: description.trim() || null,
     });
-  }
-
-  function startOver() {
-    setTarget('');
-    setAmountText('');
-    setDescription('');
-    setErrors({});
-    setLookupNumber(null);
-    intent.reset();
   }
 
   const holder = lookup.data?.accountNumber === request?.targetAccountNumber ? lookup.data?.maskedHolderName : undefined;
@@ -164,7 +169,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
         label="Gönderen hesap"
         value={sourceId}
         onChange={(v) => {
-          setSourceId(v);
+          set('sourceId', v);
           edited('source');
         }}
         options={sourceOptions(accounts)}
@@ -191,7 +196,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
           size="lg"
           value={amountText}
           onChange={(v) => {
-            setAmountText(v);
+            set('amountText', v);
             edited('amount');
           }}
           error={errors.amount}
@@ -207,7 +212,7 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
         label="Açıklama (isteğe bağlı)"
         value={description}
         onChange={(v) => {
-          setDescription(v);
+          set('description', v);
           edited('description');
         }}
         error={errors.description}
@@ -262,116 +267,76 @@ export function TransferFlow({ accounts, initialSourceId, intent, refreshFailed 
         }
       : null;
 
-  if (modal) {
-    return (
-      <StepModal
-        title={stepTitles[step]}
-        titleId={titleId}
-        busy={intent.state === 'sending'}
-        onClose={modal.onClose}
-        returnFocus={modal.returnFocus}
-        initialFocus={() => bodyRef.current?.querySelector<HTMLElement>(FOCUSABLE)}
-      >
-        <div ref={bodyRef} className={styles.steps}>
-          {step === 'form' ? (
-            <>
-              {refreshFailed ? <RefreshWarning /> : null}
-              {intent.uncertain ? <UncertainNote /> : null}
-              {form}
-            </>
-          ) : null}
-          {step === 'confirm' && request && sent && confirm ? (
-            <div>
-              <p id={leadId} className={styles.lead}>
-                {CONFIRM_DESCRIPTION}
-              </p>
-              <ConfirmSummary
-                amount={request.amount}
-                currency={sent.currency}
-                rows={rows}
-                warning={confirmWarning}
-                error={intent.error}
-                showError={confirm.errorKind !== null}
-              />
-              <div className={styles.stepActions}>
-                <Button
-                  size="lg"
-                  className={styles.stepCancel}
-                  data-step-focus=""
-                  aria-describedby={`${titleId} ${leadId}`}
-                  disabled={confirm.busy}
-                  onClick={intent.cancel}
-                >
-                  Vazgeç
-                </Button>
-                <Button
-                  size="lg"
-                  variant="primary"
-                  className={styles.stepConfirm}
-                  busy={confirm.busy}
-                  onClick={confirm.errorKind ? intent.retry : intent.confirm}
-                >
-                  {confirm.confirmLabel}
-                </Button>
-              </div>
-            </div>
-          ) : null}
-          {step === 'succeeded' && success ? (
-            <TransferResult bare outcome="succeeded" heading={stepTitles.succeeded} {...success} onClose={modal.onClose} />
-          ) : null}
-          {step === 'failed' && failure ? (
-            <TransferResult
-              bare
-              outcome="failed"
-              heading={stepTitles.failed}
-              {...failure}
-              onNew={() => intent.reset()}
-              newLabel="Düzenle"
-              onClose={modal.onClose}
-            />
-          ) : null}
-        </div>
-      </StepModal>
-    );
-  }
-
-  if (success) {
-    return (
-      <>
-        {refreshFailed ? <RefreshWarning /> : null}
-        <TransferResult
-          outcome="succeeded"
-          heading={stepTitles.succeeded}
-          {...success}
-          onNew={startOver}
-          newLabel="Yeni transfer"
-          className={styles.formPanel}
-        />
-      </>
-    );
-  }
-
   return (
-    <>
-      {refreshFailed ? <RefreshWarning /> : null}
-      {intent.uncertain ? <UncertainNote /> : null}
-      {failure ? <TransferResult outcome="failed" heading={stepTitles.failed} {...failure} className={styles.formPanel} /> : null}
-      <Panel className={styles.formPanel}>{form}</Panel>
-      {request && sent ? (
-        <ConfirmTransferDialog
-          title={stepTitles.confirm}
-          amount={request.amount}
-          currency={sent.currency}
-          rows={rows}
-          warning={confirmWarning}
-          state={intent.state}
-          error={intent.error}
-          onConfirm={intent.confirm}
-          onRetry={intent.retry}
-          onCancel={intent.cancel}
-        />
-      ) : null}
-    </>
+    <StepModal
+      title={stepTitles[step]}
+      titleId={titleId}
+      busy={intent.state === 'sending'}
+      onClose={onClose}
+      returnFocus={returnFocus}
+      initialFocus={() => bodyRef.current?.querySelector<HTMLElement>(FOCUSABLE)}
+    >
+      <div ref={bodyRef} className={styles.steps}>
+        {step === 'form' ? (
+          <>
+            {refreshFailed ? <RefreshWarning /> : null}
+            {intent.uncertain ? <UncertainNote /> : null}
+            {form}
+          </>
+        ) : null}
+        {step === 'confirm' && request && sent && confirm ? (
+          <div>
+            <p id={leadId} className={styles.lead}>
+              {CONFIRM_DESCRIPTION}
+            </p>
+            <ConfirmSummary
+              amount={request.amount}
+              currency={sent.currency}
+              rows={rows}
+              warning={confirmWarning}
+              error={intent.error}
+              showError={confirm.errorKind !== null}
+            />
+            <div className={styles.stepActions}>
+              <Button
+                size="lg"
+                className={styles.stepCancel}
+                data-step-focus=""
+                aria-describedby={`${titleId} ${leadId}`}
+                disabled={confirm.busy}
+                onClick={intent.cancel}
+              >
+                Vazgeç
+              </Button>
+              <Button
+                size="lg"
+                variant="primary"
+                className={styles.stepConfirm}
+                busy={confirm.busy}
+                onClick={confirm.errorKind ? intent.retry : intent.confirm}
+              >
+                {confirm.confirmLabel}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+        {step === 'succeeded' && success ? (
+          <TransferResult bare outcome="succeeded" heading={stepTitles.succeeded} {...success} onHistory={onClose} onClose={onClose} />
+        ) : null}
+        {step === 'failed' && failure ? (
+          <TransferResult
+            bare
+            outcome="failed"
+            heading={stepTitles.failed}
+            {...failure}
+            onHistory={onClose}
+            onNew={() => intent.reset()}
+            newLabel="Düzenle"
+            onClose={onClose}
+          />
+        ) : null}
+      </div>
+    </StepModal>
   );
 }
 

@@ -16,12 +16,12 @@ describe('RequireAuth', () => {
 
   it('RequireAuth_MustChangePassword_RedirectsToChangePassword', async () => {
     signIn('Customer', true);
-    const router = renderApp('/transfer');
+    const router = renderApp('/toplu-transfer');
 
     expect(await screen.findByRole('heading', { name: 'Şifre değiştir' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/sifre-degistir');
     // No menu while the password change is pending.
-    expect(screen.queryByRole('link', { name: 'Transfer' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Ana gezinme' })).not.toBeInTheDocument();
   });
 
   it('RequireAuth_CustomerOnAdminRoute_ShowsNotFound', async () => {
@@ -34,7 +34,7 @@ describe('RequireAuth', () => {
 
   it('RequireAuth_AdminOnCustomerRoute_ShowsNotFound', async () => {
     signIn('Admin');
-    renderApp('/transfer');
+    renderApp('/toplu-transfer');
 
     expect(await screen.findByRole('heading', { name: 'Sayfa bulunamadı' })).toBeInTheDocument();
   });

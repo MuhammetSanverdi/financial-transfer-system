@@ -1,13 +1,14 @@
-import { demo, expect, fillTransfer, fillTransferModal, formatAmount, mainTry, navigate, test, unique, type Session } from './support';
+import { demo, expect, fillTransfer, formatAmount, mainTry, navigate, openSendMoney, test, unique, type Session } from './support';
 
 async function recipientNumber(admin: Session) {
   const customer = await admin.api.customerByEmail(demo(3));
   return mainTry(customer.accounts).accountNumber;
 }
 
-test('transfer_happyPath_balanceDropsOnce', async ({ customer, admin }) => {
+test('transfer_happyPath_fromMenu_balanceDropsOnce', async ({ customer, admin }) => {
   const { page, api } = customer;
-  await navigate(page, '/');
+  // The menu item opens the modal on any page, without leaving it.
+  await navigate(page, '/raporlar');
   const target = await recipientNumber(admin);
   const before = mainTry(await api.myAccounts());
   const amount = 12.34;
@@ -16,7 +17,8 @@ test('transfer_happyPath_balanceDropsOnce', async ({ customer, admin }) => {
   const dialog = await fillTransfer(page, before, target, amount, description);
   await dialog.getByRole('button', { name: 'Onayla ve gönder' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Transfer gönderildi' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Transfer gönderildi' })).toBeVisible();
+  await expect(page).toHaveURL(/\/raporlar$/);
   const after = await api.account(before.id);
   expect(after.balance).toBeCloseTo(before.balance - amount, 2);
   const rows = (await api.history(before.id)).items.filter((t) => t.description === description);
@@ -62,13 +64,65 @@ test('transfer_networkRetry_sameKey_noDoubleDebit', async ({ customer, admin }) 
 
   expect(keys).toHaveLength(2);
   expect(keys[1]).toBe(keys[0]);
-  await expect(page.getByRole('heading', { name: 'Transfer gönderildi' })).toBeVisible();
-  await expect(page.getByText('Bu işlem daha önce kaydedilmişti; ikinci kez yapılmadı.')).toBeVisible();
+  const done = page.getByRole('dialog', { name: 'Transfer gönderildi' });
+  await expect(done).toBeVisible();
+  await expect(done.getByText('Bu işlem daha önce kaydedilmişti; ikinci kez yapılmadı.')).toBeVisible();
 
   const after = await api.account(before.id);
   expect(after.balance).toBeCloseTo(before.balance - amount, 2);
   const rows = (await api.history(before.id)).items.filter((t) => t.description === description);
   expect(rows).toHaveLength(1);
+});
+
+test('transfer_lostResponse_closeNavigateReopen_sameKey', async ({ customer, admin }) => {
+  const { page, api } = customer;
+  await navigate(page, '/');
+  const target = await recipientNumber(admin);
+  const before = mainTry(await api.myAccounts());
+  const amount = 1.11;
+  const description = unique('e2e reopen');
+
+  const keys: string[] = [];
+  await page.route('**/api/transactions/transfers', async (route) => {
+    keys.push(route.request().headers()['idempotency-key']);
+    if (keys.length === 1) {
+      await route.fetch();
+      await route.abort('failed');
+    } else {
+      await route.continue();
+    }
+  });
+
+  try {
+    let dialog = await fillTransfer(page, before, target, amount, description, { via: 'page' });
+    await dialog.getByRole('button', { name: 'Onayla ve gönder' }).click();
+    await expect(dialog.getByRole('button', { name: 'Tekrar dene' })).toBeVisible();
+
+    // Closing keeps the intent; a sticky toast says the outcome is unknown.
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Son transferin sonucu bilinmiyor.')).toBeVisible();
+
+    // Another page, the menu: the form comes back as sent, so the same body goes out under the same key
+    // and the server replays instead of debiting again.
+    await navigate(page, '/raporlar');
+    const form = await openSendMoney(page);
+    await expect(form.getByRole('combobox', { name: 'Gönderen hesap' })).toContainText(`•••• ${before.accountNumber.slice(-4)}`);
+    await expect(form.getByLabel('Alıcı hesap numarası')).toHaveValue(target.replace(/(\d{4})(?=\d)/g, '$1 '));
+    await expect(form.getByLabel('Tutar', { exact: true })).toHaveValue('1,11');
+    await expect(form.getByLabel('Açıklama (isteğe bağlı)')).toHaveValue(description);
+    await form.getByRole('button', { name: 'Devam et' }).click();
+    dialog = page.getByRole('dialog', { name: 'Transferi onaylayın' });
+    await dialog.getByRole('button', { name: 'Onayla ve gönder' }).click();
+    await expect(page.getByRole('dialog', { name: 'Transfer gönderildi' })).toBeVisible();
+  } finally {
+    await page.unroute('**/api/transactions/transfers');
+  }
+
+  expect(keys).toHaveLength(2);
+  expect(keys[1]).toBe(keys[0]);
+  expect((await api.account(before.id)).balance).toBeCloseTo(before.balance - amount, 2);
+  expect((await api.history(before.id)).items.filter((t) => t.description === description)).toHaveLength(1);
 });
 
 test('transfer_insufficientFunds_showsReasonAndHistoryRow', async ({ customer, admin }) => {
@@ -82,9 +136,11 @@ test('transfer_insufficientFunds_showsReasonAndHistoryRow', async ({ customer, a
   const dialog = await fillTransfer(page, before, target, amount, description);
   await dialog.getByRole('button', { name: 'Onayla ve gönder' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Transfer gerçekleşmedi' })).toBeVisible();
-  await expect(page.getByText('Gerçekleşmedi · yetersiz bakiye')).toBeVisible();
+  const failed = page.getByRole('dialog', { name: 'Transfer gerçekleşmedi' });
+  await expect(failed).toBeVisible();
+  await expect(failed.getByText('Gerçekleşmedi · yetersiz bakiye')).toBeVisible();
   expect((await api.account(before.id)).balance).toBeCloseTo(before.balance, 2);
+  await failed.getByRole('button', { name: 'Kapat', exact: true }).click();
 
   await navigate(page, `/hesaplar/${before.id}`);
   const row = page.getByRole('row').filter({ hasText: description });
@@ -103,7 +159,7 @@ test('transferModal_fromOverview_balanceDropsOnce', async ({ customer, admin }) 
   await navigate(page, '/');
   await expect(page.getByRole('heading', { name: 'Özet', level: 1 })).toBeVisible();
 
-  const confirm = await fillTransferModal(page, before, target, amount, description);
+  const confirm = await fillTransfer(page, before, target, amount, description, { via: 'page' });
   await confirm.getByRole('button', { name: 'Onayla ve gönder' }).click();
 
   const done = page.getByRole('dialog', { name: 'Transfer gönderildi' });
@@ -129,7 +185,7 @@ test('transferModal_fromAccountDetail_preselectsSource_balanceDropsOnce', async 
   await navigate(page, `/hesaplar/${before.id}`);
   await expect(page.getByRole('heading', { name: before.name, level: 1 })).toBeVisible();
 
-  const confirm = await fillTransferModal(page, null, target, amount, description);
+  const confirm = await fillTransfer(page, null, target, amount, description, { via: 'page' });
   await expect(confirm).toContainText(`•••• ${before.accountNumber.slice(-4)}`);
   await confirm.getByRole('button', { name: 'Onayla ve gönder' }).click();
 
@@ -155,11 +211,12 @@ test('transfer_receipt_showsRecipientAndNewBalance', async ({ customer, admin })
 
   const dialog = await fillTransfer(page, before, target, amount, description);
   await dialog.getByRole('button', { name: 'Onayla ve gönder' }).click();
-  await expect(page.getByRole('heading', { name: 'Transfer gönderildi' })).toBeVisible();
+  const done = page.getByRole('dialog', { name: 'Transfer gönderildi' });
+  await expect(done).toBeVisible();
 
   // The receipt names the recipient (masked) and shows the balance the server reports afterwards.
   const after = await api.account(before.id);
-  const row = (label: string) => page.locator('dl > div').filter({ has: page.locator('dt', { hasText: label }) });
+  const row = (label: string) => done.locator('dl > div').filter({ has: page.locator('dt', { hasText: label }) });
   await expect(row('Alıcı')).toContainText(`•••• ${target.slice(-4)}`);
   await expect(row('Alıcı')).toContainText('*');
   await expect(row('Gönderen')).toContainText(`•••• ${before.accountNumber.slice(-4)}`);
@@ -167,8 +224,11 @@ test('transfer_receipt_showsRecipientAndNewBalance', async ({ customer, admin })
   await expect(row('Yeni bakiye')).toContainText(formatAmount(after.balance));
   await expect(row('Tarih')).toContainText('TSİ');
 
-  // Opening Transfer again starts a fresh form.
-  await page.getByRole('navigation', { name: 'Ana gezinme' }).getByRole('link', { name: 'Transfer', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Transfer gönderildi' })).toHaveCount(0);
-  await expect(page.getByLabel('Tutar', { exact: true })).toHaveValue('');
+  // Opening "Para gönder" again starts a fresh form.
+  await done.getByRole('button', { name: 'Kapat', exact: true }).click();
+  const fresh = await openSendMoney(page);
+  await expect(fresh.getByLabel('Tutar', { exact: true })).toHaveValue('');
+  await expect(fresh.getByLabel('Alıcı hesap numarası')).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

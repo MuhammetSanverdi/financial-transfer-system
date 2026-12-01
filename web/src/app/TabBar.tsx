@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
+import { useSendMoney } from '../features/transfer/SendMoney';
 import { Button } from '../ui/Button';
 import { IconMenu } from '../ui/icons';
 import { Sheet } from '../ui/Sheet';
-import { activeItem, phoneNav, type Menu } from './menu';
+import { activeItem, isLink, phoneNav, type Menu } from './menu';
 import styles from './TabBar.module.css';
 
 // Below this width the tab bar replaces the side menu (see Shell.module.css).
@@ -20,6 +21,7 @@ export function TabBar({ menu, userName, leaving, onLogout }: Props) {
   const [openAt, setOpenAt] = useState<string | null>(null);
   const open = openAt === location.key;
   const close = () => setOpenAt(null);
+  const { openSendMoney } = useSendMoney();
 
   // Widening to the desktop layout hides the bar, so its sheet closes too.
   useEffect(() => {
@@ -39,18 +41,36 @@ export function TabBar({ menu, userName, leaving, onLogout }: Props) {
   return (
     <>
       <nav ref={barRef} className={styles.bar} aria-label="Sekmeler" data-tabbar="" data-sheet={open || undefined}>
-        {tabs.map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            className={styles.tab}
-            aria-current={item === active ? 'page' : undefined}
-            data-on={(item === active && !open) || undefined}
-          >
-            {item.icon}
-            <span className={styles.label}>{item.tab}</span>
-          </Link>
-        ))}
+        {tabs.map((item) =>
+          isLink(item) ? (
+            <Link
+              key={item.to}
+              to={item.to}
+              className={styles.tab}
+              aria-current={item === active ? 'page' : undefined}
+              data-on={(item === active && !open) || undefined}
+            >
+              {item.icon}
+              <span className={styles.label}>{item.tab}</span>
+            </Link>
+          ) : (
+            // An action, not a page: never current. Named by the full label; the tab shows the short one.
+            <button
+              key={item.action}
+              type="button"
+              className={styles.tab}
+              aria-label={item.label}
+              aria-haspopup="dialog"
+              onClick={(e) => {
+                close();
+                openSendMoney({ opener: e.currentTarget });
+              }}
+            >
+              {item.icon}
+              <span className={styles.label}>{item.tab}</span>
+            </button>
+          ),
+        )}
         <button
           ref={menuRef}
           type="button"
@@ -68,7 +88,7 @@ export function TabBar({ menu, userName, leaving, onLogout }: Props) {
       {open ? (
         <Sheet title="Menü" subtitle={userName} onClose={close} returnFocus={menuRef} keepLive={[barRef]} className={styles.sheet}>
           <ul className={styles.list}>
-            {more.map((item) => (
+            {more.filter(isLink).map((item) => (
               <li key={item.to}>
                 <Link to={item.to} className={styles.row} aria-current={item === active ? 'page' : undefined}>
                   {item.icon}

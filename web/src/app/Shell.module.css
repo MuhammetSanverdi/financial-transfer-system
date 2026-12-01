@@ -72,11 +72,17 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
   height: 38px;
   padding: 0 12px;
+  border: 0;
   border-radius: 10px;
+  background: none;
   color: color-mix(in srgb, var(--ink) 86%, var(--bg));
+  font: inherit;
   font-size: 14px;
+  text-align: left;
+  cursor: pointer;
   text-decoration: none;
   transition:
     background 160ms,

@@ -70,7 +70,7 @@ Open http://localhost:3000 and sign in with a demo customer or the admin (table 
 | Özet | `/` | Balances per currency, last 30 days in/out, accounts, recent transactions |
 | Hesaplarım, hesap detayı | `/hesaplar`, `/hesaplar/:id` | Accounts, opening an account; history with filters, "load more" paging and CSV export |
 | İşlem detayı | `/islemler/:transactionNumber` | One transaction with the caller's ledger lines |
-| Transfer, Toplu transfer | `/transfer`, `/toplu-transfer` | Recipient lookup, confirm step, safe retry after a lost response; all-or-nothing batch |
+| Para gönder, Toplu transfer | modal, `/toplu-transfer` | "Para gönder" (menu, phone tab, overview and account pages) opens a modal: recipient lookup, confirm step, safe retry after a lost response. `/transfer` redirects to `/` with the modal open. Batch is all-or-nothing |
 | Raporlar | `/raporlar` | Account statement, daily/weekly/monthly totals, completed vs failed stats (admin: any scope) |
 | Yönetim | `/yonetim/musteriler`, `/yonetim/islemler` | Admin: customers and their accounts (create, edit, activate/passivate), all transactions, deposits and withdrawals |
 

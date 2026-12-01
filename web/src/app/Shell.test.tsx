@@ -33,7 +33,8 @@ describe('Shell', () => {
 
     const nav = await screen.findByRole('navigation', { name: 'Ana gezinme' });
     expect(within(nav).getByRole('link', { name: 'Müşteriler' })).toHaveAttribute('aria-current', 'page');
-    expect(within(nav).queryByRole('link', { name: 'Transfer' })).not.toBeInTheDocument();
+    // Admins do not send money.
+    expect(within(nav).queryByRole('button', { name: 'Para gönder' })).not.toBeInTheDocument();
   });
 
   it('Shell_Logout_ClearsSessionAndGoesToLogin', async () => {

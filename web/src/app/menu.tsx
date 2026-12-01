@@ -2,7 +2,10 @@ import type { ReactNode } from 'react';
 import { IconArrow, IconCard, IconChart, IconClock, IconHome, IconLock, IconRows, IconUsers } from '../ui/icons';
 
 // `tab`: the short label when the item is a phone tab; other items go to the phone "Menü" sheet.
-export type MenuItem = { to: string; label: string; icon: ReactNode; tab?: string };
+export type MenuLink = { to: string; label: string; icon: ReactNode; tab?: string };
+// A menu entry that opens something in place instead of a page, e.g. the "Para gönder" modal.
+export type MenuAction = { action: 'sendMoney'; label: string; icon: ReactNode; tab?: string };
+export type MenuItem = MenuLink | MenuAction;
 export type MenuGroup = { label: string; items: MenuItem[] };
 // `detailTab`: the tab that owns a transaction detail page (/islemler/:number).
 export type Menu = { section: string; groups: MenuGroup[]; detailTab: string };
@@ -21,7 +24,7 @@ const customerMenu: Menu = {
     {
       label: 'Para',
       items: [
-        { to: '/transfer', label: 'Transfer', icon: <IconArrow />, tab: 'Transfer' },
+        { action: 'sendMoney', label: 'Para gönder', icon: <IconArrow />, tab: 'Gönder' },
         { to: '/toplu-transfer', label: 'Toplu transfer', icon: <IconRows /> },
       ],
     },
@@ -39,7 +42,7 @@ const adminMenu: Menu = {
   ],
 };
 
-export const passwordItem: MenuItem = { to: '/sifre-degistir', label: 'Şifre değiştir', icon: <IconLock /> };
+export const passwordItem: MenuLink = { to: '/sifre-degistir', label: 'Şifre değiştir', icon: <IconLock /> };
 
 export function menuFor(role: string): Menu {
   return role === 'Admin' ? adminMenu : customerMenu;
@@ -47,9 +50,13 @@ export function menuFor(role: string): Menu {
 
 const allItems = (menu: Menu) => [...menu.groups.flatMap((g) => g.items), passwordItem];
 
-// The item whose path is the longest prefix of `pathname`.
-function ownerOf(items: MenuItem[], pathname: string): MenuItem | undefined {
+export const isLink = (item: MenuItem): item is MenuLink => 'to' in item;
+export const itemKey = (item: MenuItem) => (isLink(item) ? item.to : item.action);
+
+// The link whose path is the longest prefix of `pathname`.
+function ownerOf(items: MenuItem[], pathname: string): MenuLink | undefined {
   return items
+    .filter(isLink)
     .filter((i) => (i.to === '/' ? pathname === '/' : pathname === i.to || pathname.startsWith(`${i.to}/`)))
     .sort((a, b) => b.to.length - a.to.length)[0];
 }
@@ -69,10 +76,10 @@ export function phoneNav(menu: Menu): { tabs: MenuItem[]; more: MenuItem[] } {
 }
 
 // The menu item a phone highlights; a transaction detail falls under the menu's detail tab.
-export function activeItem(menu: Menu, pathname: string): MenuItem | undefined {
+export function activeItem(menu: Menu, pathname: string): MenuLink | undefined {
   const items = allItems(menu);
   const owner = ownerOf(items, pathname);
   if (owner) return owner;
-  if (pathname.startsWith('/islemler/')) return items.find((i) => i.to === menu.detailTab);
+  if (pathname.startsWith('/islemler/')) return items.filter(isLink).find((i) => i.to === menu.detailTab);
   return undefined;
 }

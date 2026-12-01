@@ -32,7 +32,14 @@ export function initialSource(accounts: Account[], from: string | null): string 
   return accounts.length === 1 ? accounts[0].id : '';
 }
 
-export function SourceStates({ accounts, hasActive }: { accounts: ReturnType<typeof useMyAccounts>; hasActive: boolean }) {
+type SourceStatesProps = {
+  accounts: ReturnType<typeof useMyAccounts>;
+  hasActive: boolean;
+  // Called as the "Hesaplarım" link is followed, e.g. to close the modal first.
+  onLeave?: () => void;
+};
+
+export function SourceStates({ accounts, hasActive, onLeave }: SourceStatesProps) {
   if (accounts.isPending) return <Loading />;
   if (accounts.isError) return <LoadError error={accounts.error} onRetry={() => accounts.refetch()} />;
   if (!hasActive)
@@ -40,7 +47,11 @@ export function SourceStates({ accounts, hasActive }: { accounts: ReturnType<typ
       <EmptyState
         title="Gönderebileceğiniz aktif hesap yok."
         description="Para göndermek için aktif bir hesabınız olmalı."
-        action={<Link to="/hesaplar">Hesaplarım</Link>}
+        action={
+          <Link to="/hesaplar" onClick={onLeave}>
+            Hesaplarım
+          </Link>
+        }
       />
     );
   return null;

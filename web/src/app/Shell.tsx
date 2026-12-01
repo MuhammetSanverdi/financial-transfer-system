@@ -4,13 +4,31 @@ import { matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-rout
 import { apiFetch } from '../api/client';
 import { queryKeys, type Account } from '../api/queries';
 import { session } from '../api/session';
+import { SendMoneyProvider, useSendMoney } from '../features/transfer/SendMoney';
 import { Button } from '../ui/Button';
-import { menuFor, pageTitle, passwordItem, type Menu, type MenuItem } from './menu';
+import { isLink, itemKey, menuFor, pageTitle, passwordItem, type Menu, type MenuItem } from './menu';
 import { TabBar } from './TabBar';
 import { useSession } from './useSession';
 import styles from './Shell.module.css';
 
 function NavItem({ item }: { item: MenuItem }) {
+  const { openSendMoney } = useSendMoney();
+  if (!isLink(item)) {
+    // An action, not a page: no active state.
+    return (
+      <li>
+        <button
+          type="button"
+          className={styles.item}
+          aria-haspopup="dialog"
+          onClick={(e) => openSendMoney({ opener: e.currentTarget })}
+        >
+          {item.icon}
+          {item.label}
+        </button>
+      </li>
+    );
+  }
   return (
     <li>
       <NavLink
@@ -40,7 +58,7 @@ function NavList({ menu }: { menu: Menu }) {
           </p>
           <ul className={styles.list} aria-labelledby={`side-${group.label}`}>
             {group.items.map((item) => (
-              <NavItem key={item.to} item={item} />
+              <NavItem key={itemKey(item)} item={item} />
             ))}
           </ul>
         </div>
@@ -103,44 +121,46 @@ export function Shell() {
   const userName = user.fullName ?? user.email;
 
   return (
-    <div className={styles.shell}>
-      {restricted ? null : (
-        <nav className={`${styles.side} ${styles.glass}`} aria-label="Ana gezinme">
-          <div className={styles.brand}>FinancialTransfer</div>
-          <span className={styles.section}>{menu.section}</span>
-          <NavList menu={menu} />
-        </nav>
-      )}
+    <SendMoneyProvider>
+      <div className={styles.shell}>
+        {restricted ? null : (
+          <nav className={`${styles.side} ${styles.glass}`} aria-label="Ana gezinme">
+            <div className={styles.brand}>FinancialTransfer</div>
+            <span className={styles.section}>{menu.section}</span>
+            <NavList menu={menu} />
+          </nav>
+        )}
 
-      <div className={styles.column}>
-        <header className={`${styles.topbar} ${styles.glass}`}>
-          <div className={styles.crumb}>
-            {crumbs.map((c, i) => (
-              <Fragment key={i}>
-                {i > 0 ? (
-                  <span className={styles.crumbSep} aria-hidden="true">
-                    /
-                  </span>
-                ) : null}
-                <span className={i > 0 && i === crumbs.length - 1 ? styles.crumbCurrent : styles.crumbSection}>{c}</span>
-              </Fragment>
-            ))}
-          </div>
-          {/* On a phone Çıkış lives in the "Menü" sheet, unless there is no tab bar. */}
-          <div className={restricted ? styles.user : `${styles.user} ${styles.desktopOnly}`}>
-            <span className={styles.name}>{userName}</span>
-            <Button busy={leaving} onClick={() => void logout()}>
-              Çıkış
-            </Button>
-          </div>
-        </header>
+        <div className={styles.column}>
+          <header className={`${styles.topbar} ${styles.glass}`}>
+            <div className={styles.crumb}>
+              {crumbs.map((c, i) => (
+                <Fragment key={i}>
+                  {i > 0 ? (
+                    <span className={styles.crumbSep} aria-hidden="true">
+                      /
+                    </span>
+                  ) : null}
+                  <span className={i > 0 && i === crumbs.length - 1 ? styles.crumbCurrent : styles.crumbSection}>{c}</span>
+                </Fragment>
+              ))}
+            </div>
+            {/* On a phone Çıkış lives in the "Menü" sheet, unless there is no tab bar. */}
+            <div className={restricted ? styles.user : `${styles.user} ${styles.desktopOnly}`}>
+              <span className={styles.name}>{userName}</span>
+              <Button busy={leaving} onClick={() => void logout()}>
+                Çıkış
+              </Button>
+            </div>
+          </header>
 
-        <main ref={mainRef} tabIndex={-1} className={restricted ? styles.main : `${styles.main} ${styles.withTabs}`}>
-          <Outlet />
-        </main>
+          <main ref={mainRef} tabIndex={-1} className={restricted ? styles.main : `${styles.main} ${styles.withTabs}`}>
+            <Outlet />
+          </main>
+        </div>
+
+        {restricted ? null : <TabBar menu={menu} userName={userName} leaving={leaving} onLogout={() => void logout()} />}
       </div>
-
-      {restricted ? null : <TabBar menu={menu} userName={userName} leaving={leaving} onLogout={() => void logout()} />}
-    </div>
+    </SendMoneyProvider>
   );
 }

@@ -21,6 +21,8 @@ type Props = {
   // Quiet line under the outcome, e.g. that a failure left the balance unchanged.
   note?: string;
   historyHref?: string;
+  // Called as the history link is followed, e.g. to close the modal first.
+  onHistory?: () => void;
   onNew?: () => void;
   newLabel?: string;
   onClose?: () => void;
@@ -43,6 +45,7 @@ export function TransferResult({
   transactionNumber,
   note,
   historyHref,
+  onHistory,
   onNew,
   newLabel,
   onClose,
@@ -87,7 +90,9 @@ export function TransferResult({
       {replayed ? <p className={styles.note}>Bu işlem daha önce kaydedilmişti; ikinci kez yapılmadı.</p> : null}
       {children}
       <div className={styles.resultActions}>
-        {historyHref ? <ButtonLink to={historyHref}>Geçmişte gör</ButtonLink> : null}
+        {historyHref ? <ButtonLink to={historyHref} onClick={onHistory}>
+            Geçmişte gör
+          </ButtonLink> : null}
         {onNew ? (
           <Button variant={failed ? 'secondary' : 'primary'} onClick={onNew}>
             {newLabel}

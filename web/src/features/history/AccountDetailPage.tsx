@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { apiDownload } from '../../api/client';
 import { ApiError, errorText } from '../../api/errors';
@@ -14,7 +14,7 @@ import { Money } from '../../ui/Money';
 import { Panel } from '../../ui/Panel';
 import { useToast } from '../../ui/Toast';
 import { AccountNumber } from '../accounts/AccountNumber';
-import { TransferModal, useSendMoney } from '../transfer/TransferModal';
+import { useSendMoney } from '../transfer/SendMoney';
 import { LoadError, Loading } from '../accounts/states';
 import { HistoryFilters } from './HistoryFilters';
 import { HistoryTable } from './HistoryTable';
@@ -28,9 +28,7 @@ export function AccountDetailPage() {
   const account = useAccount(id);
   const { user } = useSession();
   const role = user?.role;
-  // Above the early returns: the modal's intent must outlive a refetch of this account.
-  const send = useSendMoney();
-  const sendRef = useRef<HTMLButtonElement>(null);
+  const { openSendMoney } = useSendMoney();
 
   // A foreign or unknown account is a 404 from the API; it looks the same as a missing page.
   if (account.error instanceof ApiError && account.error.status === 404) return <NotFound />;
@@ -73,12 +71,15 @@ export function AccountDetailPage() {
         </div>
         {/* A passive account cannot send money, so it gets no send action. */}
         {a.status === 'Active' && role === 'Customer' ? (
-          <Button ref={sendRef} variant="primary" aria-haspopup="dialog" onClick={send.show}>
+          <Button
+            variant="primary"
+            aria-haspopup="dialog"
+            onClick={(e) => openSendMoney({ sourceAccountId: a.id, opener: e.currentTarget })}
+          >
             Para gönder
           </Button>
         ) : null}
       </div>
-      <TransferModal send={send} returnFocus={sendRef} fromId={a.id} />
       <section className={styles.summary} aria-label="Hesap bilgileri">
         <div className={styles.cell}>
           <div className={styles.label}>Bakiye</div>

@@ -8,7 +8,7 @@ import { AccountDetailPage } from '../features/history/AccountDetailPage';
 import { TransactionDetailPage } from '../features/history/TransactionDetailPage';
 import { OverviewPage } from '../features/overview/OverviewPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
-import { TransferPage } from '../features/transfer/TransferPage';
+import { TransferRedirect } from '../features/transfer/SendMoney';
 import { roleHome } from './nextPath';
 import { NotFound } from './NotFound';
 import { CustomersPage } from '../features/admin-customers/CustomersPage';
@@ -43,7 +43,8 @@ export const routes: RouteObject[] = [
         element: <RequireAuth role="Customer" />,
         children: [
           { path: 'hesaplar', element: <AccountsPage /> },
-          { path: 'transfer', element: <TransferPage /> },
+          // The old page; sending money is the shell's modal now.
+          { path: 'transfer', element: <TransferRedirect /> },
           { path: 'toplu-transfer', element: <BatchTransferPage /> },
         ],
       },

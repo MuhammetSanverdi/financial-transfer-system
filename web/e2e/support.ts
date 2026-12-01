@@ -1,4 +1,4 @@
-import { expect, test as base, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import { expect, test as base, type APIRequestContext, type Browser, type Locator, type Page } from '@playwright/test';
 import type { components } from '../src/api/schema';
 
 export type Account = components['schemas']['AccountResponse'];
@@ -176,38 +176,41 @@ export const test = base.extend<object, WorkerFixtures>({
 
 export { expect };
 
-/** Fills the transfer form and opens the confirm dialog. */
-export async function fillTransfer(page: Page, from: Account, target: string, amount: number, description: string) {
-  await navigate(page, `/transfer?from=${from.id}`);
-  await expect(page.getByRole('heading', { name: 'Transfer', level: 1 })).toBeVisible();
-  await page.getByLabel('Alıcı hesap numarası').fill(target);
-  // The recipient lookup has answered (masked holder · "TL hesabı", status beside it).
-  await expect(page.getByText(/ hesabı$/)).toBeVisible();
-  await page.getByLabel('Tutar', { exact: true }).fill(typed(amount));
-  await page.getByLabel('Açıklama (isteğe bağlı)').fill(description);
-  await page.getByRole('button', { name: 'Devam et' }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Transferi onaylayın' });
+/** Opens the "Para gönder" modal from the side menu (any page) or the page's own button. */
+export async function openSendMoney(page: Page, via: 'menu' | 'page' = 'menu') {
+  const scope = via === 'menu' ? page.getByRole('navigation', { name: 'Ana gezinme' }) : page.getByRole('main');
+  await scope.getByRole('button', { name: 'Para gönder' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Para gönder' });
   await expect(dialog).toBeVisible();
   return dialog;
 }
 
-/** Opens the "Para gönder" modal on the current page, fills it and continues to the confirm step. */
-export async function fillTransferModal(page: Page, from: Account | null, target: string, amount: number, description: string) {
-  await page.getByRole('main').getByRole('button', { name: 'Para gönder' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Para gönder' });
-  await expect(dialog).toBeVisible();
+/** Opens the "Para gönder" modal, fills it and continues to the confirm step; `from: null` keeps the preselected source. */
+export async function fillTransfer(
+  page: Page,
+  from: Account | null,
+  target: string,
+  amount: number,
+  description: string,
+  // `checkForm` runs on the filled form before it continues, e.g. to see a recipient warning.
+  { via = 'menu', checkForm }: { via?: 'menu' | 'page'; checkForm?: (form: Locator) => Promise<void> } = {},
+) {
+  const dialog = await openSendMoney(page, via);
   if (from) {
     await dialog.getByRole('combobox', { name: 'Gönderen hesap' }).click();
     await page.getByRole('option', { name: new RegExp(`•••• ${from.accountNumber.slice(-4)}`) }).click();
   }
   await dialog.getByLabel('Alıcı hesap numarası').fill(target);
+  // The recipient lookup has answered (masked holder · "TL hesabı", status beside it).
   await expect(dialog.getByText(/ hesabı$/)).toBeVisible();
   await dialog.getByLabel('Tutar', { exact: true }).fill(typed(amount));
   await dialog.getByLabel('Açıklama (isteğe bağlı)').fill(description);
+  await checkForm?.(dialog);
   await dialog.getByRole('button', { name: 'Devam et' }).click();
   // Same modal, next step.
-  await expect(page.getByRole('dialog', { name: 'Transferi onaylayın' })).toBeVisible();
-  return page.getByRole('dialog', { name: 'Transferi onaylayın' });
+  const confirm = page.getByRole('dialog', { name: 'Transferi onaylayın' });
+  await expect(confirm).toBeVisible();
+  return confirm;
 }
 
 export const mainTry = (accounts: Account[]) => {

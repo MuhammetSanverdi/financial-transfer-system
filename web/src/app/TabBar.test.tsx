@@ -26,11 +26,12 @@ describe('TabBar', () => {
     renderApp('/hesaplar/abc');
 
     const bar = await tabBar();
-    const names = within(bar)
-      .getAllByRole('link')
-      .map((l) => l.textContent);
-    expect(names).toEqual(['Özet', 'Hesaplar', 'Transfer', 'Raporlar']);
+    expect(Array.from(bar.children).map((t) => t.textContent)).toEqual(['Özet', 'Hesaplar', 'Gönder', 'Raporlar', 'Menü']);
     expect(within(bar).getByRole('link', { name: 'Hesaplar' })).toHaveAttribute('aria-current', 'page');
+    // An action, not a page: named in full, never current.
+    const send = within(bar).getByRole('button', { name: 'Para gönder' });
+    expect(send).not.toHaveAttribute('aria-current');
+    expect(send).toHaveAttribute('aria-haspopup', 'dialog');
     expect(within(bar).getByRole('link', { name: 'Özet' })).not.toHaveAttribute('aria-current');
     expect(within(bar).getByRole('button', { name: 'Menü' })).toHaveAttribute('aria-expanded', 'false');
   });
@@ -130,9 +131,32 @@ describe('TabBar', () => {
     signIn('Customer');
     renderApp('/');
 
-    await user.click(within(await tabBar()).getByRole('link', { name: 'Transfer' }));
+    await user.click(within(await tabBar()).getByRole('link', { name: 'Raporlar' }));
 
-    expect(await screen.findByRole('heading', { name: 'Transfer', level: 1 })).toHaveFocus();
+    expect(await screen.findByRole('heading', { name: 'Raporlar', level: 1 })).toHaveFocus();
+  });
+
+  it('TabBar_SendTab_OpensModalOverMenuSheet', async () => {
+    const user = userEvent.setup();
+    signIn('Customer');
+    const router = renderApp('/raporlar');
+
+    const bar = await tabBar();
+    await user.click(within(bar).getByRole('button', { name: 'Menü' }));
+    const send = within(bar).getByRole('button', { name: 'Para gönder' });
+    await user.click(send);
+
+    // The "Menü" sheet gives way to the modal; the page stays.
+    expect(await screen.findByRole('dialog', { name: 'Para gönder' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Menü' })).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/raporlar');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(send).toHaveFocus();
+    // The other tabs keep working.
+    await user.click(within(bar).getByRole('link', { name: 'Özet' }));
+    expect(await screen.findByRole('heading', { name: 'Özet', level: 1 })).toBeInTheDocument();
   });
 
   it('MenuSheet_Logout_ClearsSessionAndGoesToLogin', async () => {

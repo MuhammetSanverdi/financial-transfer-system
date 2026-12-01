@@ -28,7 +28,8 @@ test('transfer_doubleSubmitOnSlowNetwork_sendsOneRequest', async ({ customer, ad
     await expect(confirm).toBeDisabled();
     await confirm.click({ force: true });
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Transfer gönderildi' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Transfer gönderildi' })).toBeVisible();
+    await page.keyboard.press('Escape');
   } finally {
     page.off('request', count);
     await page.unroute('**/api/transactions/transfers');
@@ -43,28 +44,35 @@ test('amountInput_turkishFormats_parsedOrRejected', async ({ customer, admin }) 
   await navigate(page, '/');
   const target = mainTry((await admin.api.customerByEmail(demo(3))).accounts).accountNumber;
   const source = mainTry(await api.myAccounts());
-  await navigate(page, `/transfer?from=${source.id}`);
-  await page.getByLabel('Alıcı hesap numarası').fill(target);
-  const amount = page.getByLabel('Tutar', { exact: true });
-  const dialog = page.getByRole('alertdialog', { name: 'Transferi onaylayın' });
+  // The old transfer URL still works: the overview with the modal open and the source preselected.
+  await navigate(page, `/transfer?from=${source.id}`, { waitForUrl: false });
+  await expect.poll(() => new URL(page.url()).pathname + new URL(page.url()).search).toBe('/');
+  const form = page.getByRole('dialog', { name: 'Para gönder' });
+  await expect(form.getByRole('combobox', { name: 'Gönderen hesap' })).toContainText(`•••• ${source.accountNumber.slice(-4)}`);
+  await form.getByLabel('Alıcı hesap numarası').fill(target);
+  const amount = form.getByLabel('Tutar', { exact: true });
+  // The confirm step replaces the form inside the same modal.
+  const confirm = page.getByRole('dialog', { name: 'Transferi onaylayın' });
 
   for (const text of ['1.250,50', '1250,5', '1250.50']) {
     await amount.fill(text);
-    await page.getByRole('button', { name: 'Devam et' }).click();
-    await expect(dialog).toContainText('1.250,50');
-    await dialog.getByRole('button', { name: 'Vazgeç' }).click();
-    await expect(dialog).toBeHidden();
+    await form.getByRole('button', { name: 'Devam et' }).click();
+    await expect(confirm).toContainText('1.250,50');
+    await confirm.getByRole('button', { name: 'Vazgeç' }).click();
+    await expect(confirm).toBeHidden();
   }
 
   for (const text of ['12,345', '-5']) {
     await amount.fill(text);
-    await page.getByRole('button', { name: 'Devam et' }).click();
+    await form.getByRole('button', { name: 'Devam et' }).click();
     await expect(amount).toHaveAttribute('aria-invalid', 'true');
-    await expect(dialog).toBeHidden();
+    await expect(confirm).toBeHidden();
   }
   await amount.fill('12,345');
-  await page.getByRole('button', { name: 'Devam et' }).click();
-  await expect(page.getByText('En fazla 2 ondalık basamak.')).toBeVisible();
+  await form.getByRole('button', { name: 'Devam et' }).click();
+  await expect(form.getByText('En fazla 2 ondalık basamak.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 test('foreignUrls_customer_seesNotFound', async ({ customer, admin }) => {

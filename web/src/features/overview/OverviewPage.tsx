@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useMyAccounts, useRecentTransactions, useSummaryReport, type Account } from '../../api/queries';
 import { lastDays } from '../../lib/dates';
@@ -13,7 +13,7 @@ import { SkeletonLine } from '../../ui/Skeleton';
 import { AccountNumber } from '../accounts/AccountNumber';
 import { OpenAccountDialog } from '../accounts/OpenAccountDialog';
 import { RecentTable } from '../history/HistoryTable';
-import { TransferModal, useSendMoney } from '../transfer/TransferModal';
+import { useSendMoney } from '../transfer/SendMoney';
 import { LoadError, Loading, NoAccounts } from '../accounts/states';
 import page from '../../app/Page.module.css';
 import styles from './OverviewPage.module.css';
@@ -41,8 +41,7 @@ export function OverviewPage() {
   // Fixed for the page's lifetime so the summary query key stays stable.
   const [now] = useState(() => new Date());
   const [dialogOpen, setDialogOpen] = useState(false);
-  const send = useSendMoney();
-  const sendRef = useRef<HTMLButtonElement>(null);
+  const { openSendMoney } = useSendMoney();
   const accounts = useMyAccounts();
   const list = accounts.data ?? [];
   const hasAccounts = list.length > 0;
@@ -67,7 +66,7 @@ export function OverviewPage() {
         {hasAccounts ? (
           <div className={styles.actions}>
             <Button onClick={openDialog}>Hesap aç</Button>
-            <Button ref={sendRef} variant="primary" aria-haspopup="dialog" onClick={send.show}>
+            <Button variant="primary" aria-haspopup="dialog" onClick={(e) => openSendMoney({ opener: e.currentTarget })}>
               Para gönder
             </Button>
           </div>
@@ -75,7 +74,6 @@ export function OverviewPage() {
       </div>
       {body ? <Panel padded={!accounts.isPending}>{body}</Panel> : <Filled accounts={list} now={now} />}
       <OpenAccountDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
-      <TransferModal send={send} returnFocus={sendRef} />
     </div>
   );
 }

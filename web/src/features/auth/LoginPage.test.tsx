@@ -89,13 +89,13 @@ describe('LoginPage', () => {
 
   it('LoginPage_MustChangePassword_GoesToChangePassword', async () => {
     fetchMock.mockResolvedValueOnce(json({ data: loginResponse('Customer', true) }));
-    const router = renderApp('/giris?next=%2Ftransfer');
+    const router = renderApp('/giris?next=%2Ftoplu-transfer');
 
     await submit();
 
     await screen.findByRole('heading', { name: 'Şifre değiştir' });
     expect(router.state.location.pathname).toBe('/sifre-degistir');
-    expect(new URLSearchParams(router.state.location.search).get('next')).toBe('/transfer');
+    expect(new URLSearchParams(router.state.location.search).get('next')).toBe('/toplu-transfer');
   });
 
   it('LoginPage_EmptyFields_ShowsFieldErrorsWithoutRequest', async () => {

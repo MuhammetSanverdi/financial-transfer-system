@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, navigate, openApp, test } from './support';
+import { expect, navigate, openApp, openSendMoney, test } from './support';
 
 async function seriousViolations(page: Page) {
   const result = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -19,7 +19,19 @@ test('a11y_axe_login_overview_transfer', async ({ page, customer }) => {
   await expect(customer.page.getByRole('status', { name: 'Yükleniyor' })).toHaveCount(0);
   expect(await seriousViolations(customer.page), 'overview').toEqual([]);
 
-  await navigate(customer.page, '/transfer');
-  await expect(customer.page.getByRole('button', { name: 'Devam et' })).toBeVisible();
+  // The transfer form is the "Para gönder" modal.
+  const dialog = await openSendMoney(customer.page);
+  await expect(dialog.getByRole('button', { name: 'Devam et' })).toBeVisible();
+  // Mid fade-in, text would measure at partial opacity.
+  await customer.page.evaluate(() =>
+    Promise.allSettled(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
   expect(await seriousViolations(customer.page), 'transfer').toEqual([]);
+  await customer.page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
 });

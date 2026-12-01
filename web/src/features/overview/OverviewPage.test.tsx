@@ -113,8 +113,8 @@ describe('OverviewPage', () => {
     expect(failed).toHaveTextContent('500,00 ₺');
     expect(failed).not.toHaveTextContent('−500,00');
     expect(screen.getByRole('link', { name: 'Tüm geçmiş' })).toHaveAttribute('href', '/hesaplar/try1');
-    // Opens the transfer modal (TransferModal.test.tsx) instead of leaving the page.
-    expect(screen.getByRole('button', { name: 'Para gönder' })).toHaveAttribute('aria-haspopup', 'dialog');
+    // Opens the transfer modal (SendMoney.test.tsx) instead of leaving the page.
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Para gönder' })).toHaveAttribute('aria-haspopup', 'dialog');
 
     const summaryUrl = fetchMock.mock.calls.map((c) => c[0] as string).find((p) => p.startsWith('/api/reports/summary'))!;
     const params = new URL(summaryUrl, 'http://x').searchParams;
@@ -131,7 +131,7 @@ describe('OverviewPage', () => {
     expect(await screen.findByText('Henüz hesabınız yok.')).toBeInTheDocument();
     const actions = screen.getAllByRole('button', { name: 'Hesap aç' });
     expect(actions).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'Para gönder' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('main')).queryByRole('button', { name: 'Para gönder' })).not.toBeInTheDocument();
 
     await user.click(actions[0]);
     expect(screen.getByRole('dialog', { name: 'Hesap aç' })).toBeInTheDocument();
