@@ -37,3 +37,43 @@ test('history_filterAndLoadMore', async ({ customer, admin }) => {
   // The unfiltered list comes back with the pages already loaded.
   await expect(rows).toHaveCount(Math.min(total, 2 * PAGE_SIZE));
 });
+
+test('history_datePicker_keyboardAndToday', async ({ customer }) => {
+  const { page, api } = customer;
+  await navigate(page, '/');
+  const account = mainTry(await api.myAccounts());
+  await navigate(page, `/hesaplar/${account.id}`);
+
+  // Keyboard: the calendar opens on today; ArrowLeft + Enter picks yesterday.
+  const from = page.getByRole('button', { name: /Başlangıç/ });
+  await from.click();
+  const dialog = page.getByRole('dialog', { name: 'Başlangıç' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('[aria-current="date"]')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  const picked = await page.evaluate(() => document.activeElement?.getAttribute('data-day') ?? '');
+  expect(picked).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(new RegExp(`from=${picked}`));
+  await expect(from).toBeFocused();
+  const [y, m, d] = picked.split('-');
+  await expect(from).toContainText(`${d}.${m}.${y}`);
+
+  // "to" may start on "from"; "Bugün" picks today.
+  await page.getByRole('button', { name: /Bitiş/ }).click();
+  const toDialog = page.getByRole('dialog', { name: 'Bitiş' });
+  await expect(toDialog.locator(`[data-day="${picked}"]`)).not.toHaveAttribute('aria-disabled', 'true');
+  await toDialog.getByRole('button', { name: 'Bugün' }).click();
+  await expect(page).toHaveURL(/to=\d{4}-\d{2}-\d{2}/);
+
+  // Escape closes without a change and returns focus.
+  await from.click();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(from).toBeFocused();
+
+  await page.getByRole('button', { name: 'Filtreleri temizle' }).click();
+  await expect(page).not.toHaveURL(/from=/);
+});

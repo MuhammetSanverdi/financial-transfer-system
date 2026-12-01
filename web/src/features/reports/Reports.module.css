@@ -48,9 +48,6 @@
   width: 100%;
   max-width: 760px;
 }
-.dates input[type='date'] {
-  color-scheme: dark;
-}
 .clear {
   align-self: end;
   justify-self: start;

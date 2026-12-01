@@ -28,6 +28,19 @@ describe('ReportsPage', () => {
     expect(urls.some((u) => u.includes('/api/reports/'))).toBe(false);
   });
 
+  it('ReportsPage_CustomRange_PickerWritesUrl', async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(routeFetch({ 'GET /api/accounts/me': json({ data: [account()] }) }));
+    const router = renderApp('/raporlar?tab=istatistik&r=ozel&from=2026-10-01&to=2026-10-31');
+
+    await user.click(await screen.findByRole('button', { name: /Başlangıç/ }));
+    expect(screen.getByRole('grid', { name: 'Ekim 2026' })).toBeInTheDocument();
+    await user.click(screen.getByRole('gridcell', { name: '5 Ekim 2026 Pazartesi' }));
+
+    expect(new URLSearchParams(router.state.location.search).get('from')).toBe('2026-10-05');
+    expect(screen.getByRole('button', { name: /Başlangıç/ })).toHaveTextContent('05.10.2026');
+  });
+
   it('StatsTab_ShowsSuccessRatePercent', async () => {
     fetchMock.mockImplementation(
       routeFetch({

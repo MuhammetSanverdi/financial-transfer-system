@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { useMyAccounts, type ReportPeriod } from '../../api/queries';
 import { oneOf } from '../../lib/oneOf';
 import { useSession } from '../../app/useSession';
-import { Field } from '../../ui/Field';
+import { DatePicker } from '../../ui/DatePicker';
 import { EmptyState } from '../../ui/EmptyState';
 import { Panel } from '../../ui/Panel';
 import { LoadError, Loading } from '../accounts/states';
@@ -120,8 +120,20 @@ export function ReportsPage() {
           <Segmented label="Tarih aralığı" value={preset} options={PRESET_OPTIONS} onChange={choosePreset} />
           {preset === 'ozel' ? (
             <div className={styles.dates}>
-              <Field label="Başlangıç" type="date" value={range.from} onChange={(v) => update({ from: v })} error={errors.from} />
-              <Field label="Bitiş" type="date" value={range.to} onChange={(v) => update({ to: v })} error={errors.to} />
+              <DatePicker
+                label="Başlangıç"
+                value={range.from}
+                max={range.to || undefined}
+                onChange={(v) => update({ from: v })}
+                error={errors.from}
+              />
+              <DatePicker
+                label="Bitiş"
+                value={range.to}
+                min={range.from || undefined}
+                onChange={(v) => update({ to: v })}
+                error={errors.to}
+              />
             </div>
           ) : null}
           <ScopePicker scope={scope} onChange={setScope} requireAccount={tab === 'ekstre'} />

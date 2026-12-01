@@ -1,6 +1,7 @@
 import { useState, type KeyboardEvent } from 'react';
 import { currencyLabels, transactionStatusLabels, transactionTypeLabels, type Currency } from '../../lib/labels';
 import { formatAmount, parseAmount } from '../../lib/money';
+import { DatePicker } from '../../ui/DatePicker';
 import { Field } from '../../ui/Field';
 import { Select, type SelectOption } from '../../ui/Select';
 import { emptyFilter, STATUSES, TYPES, writeFilter, type FilterErrors, type HistoryFilter } from './historyFilter';
@@ -23,7 +24,7 @@ const sortOptions: SelectOption[] = [
   { value: 'Amount-Asc', label: 'Tutar: küçükten büyüğe' },
 ];
 
-type Draft = { from: string; to: string; min: string; max: string };
+type Draft = { min: string; max: string };
 type AmountKey = 'min' | 'max';
 
 // URL amounts are canonical ("1250.5"); the field shows them the Turkish way.
@@ -33,11 +34,8 @@ function showAmount(value: string): string {
 }
 
 function toDraft(f: HistoryFilter): Draft {
-  return { from: f.from, to: f.to, min: showAmount(f.min), max: showAmount(f.max) };
+  return { min: showAmount(f.min), max: showAmount(f.max) };
 }
-
-// Partial years ("0202-…") appear while a date is typed; only commit a plausible one.
-const COMMITTABLE_DATE = /^(19|20)\d{2}-\d{2}-\d{2}$/;
 
 type Props = {
   filter: HistoryFilter;
@@ -48,7 +46,7 @@ type Props = {
 };
 
 /**
- * Selects apply at once; dates when complete; amounts on blur or Enter, so typing does not fire a request per key.
+ * Selects and dates apply at once; amounts on blur or Enter, so typing does not fire a request per key.
  */
 export function HistoryFilters({ filter, errors, currency, onChange }: Props) {
   const [draft, setDraft] = useState(() => toDraft(filter));
@@ -66,11 +64,6 @@ export function HistoryFilters({ filter, errors, currency, onChange }: Props) {
   function apply(patch: Partial<HistoryFilter>) {
     const next = { ...filter, ...patch };
     if (writeFilter(next).toString() !== writeFilter(filter).toString()) onChange(next);
-  }
-
-  function changeDate(key: 'from' | 'to', value: string) {
-    setDraft((d) => ({ ...d, [key]: value }));
-    if (value === '' || COMMITTABLE_DATE.test(value)) apply({ [key]: value });
   }
 
   function changeAmount(key: AmountKey, value: string) {
@@ -99,20 +92,18 @@ export function HistoryFilters({ filter, errors, currency, onChange }: Props) {
   return (
     <div className={styles.bar}>
       <div className={styles.grid}>
-        <Field
+        <DatePicker
           label="Başlangıç"
-          type="date"
-          value={draft.from}
-          max={draft.to || undefined}
-          onChange={(v) => changeDate('from', v)}
+          value={filter.from}
+          max={filter.to || undefined}
+          onChange={(v) => apply({ from: v })}
           error={errors.from}
         />
-        <Field
+        <DatePicker
           label="Bitiş"
-          type="date"
-          value={draft.to}
-          min={draft.from || undefined}
-          onChange={(v) => changeDate('to', v)}
+          value={filter.to}
+          min={filter.from || undefined}
+          onChange={(v) => apply({ to: v })}
           error={errors.to}
         />
         <Select label="Tür" value={filter.type} options={typeOptions} onChange={(v) => apply({ type: v as HistoryFilter['type'] })} />

@@ -118,3 +118,22 @@ export const IconCopy = ({ size = 14 }: IconProps) => (
     <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
   </Svg>
 );
+
+export const IconCalendar = ({ size = 16 }: IconProps) => (
+  <Svg size={size}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </Svg>
+);
+
+export const IconLeft = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M15 6l-6 6 6 6" />
+  </Svg>
+);
+
+export const IconRight = ({ size = 18 }: IconProps) => (
+  <Svg size={size}>
+    <path d="M9 6l6 6-6 6" />
+  </Svg>
+);

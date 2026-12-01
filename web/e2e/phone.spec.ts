@@ -1,4 +1,4 @@
-import { DEMO_PASSWORD, demo, expect, login, test } from './support';
+import { DEMO_PASSWORD, demo, expect, login, navigate, test } from './support';
 
 test('phone390_navigatesViaMenu', async ({ page }) => {
   await login(page, demo(3), DEMO_PASSWORD);
@@ -47,4 +47,20 @@ test('phone390_navigatesViaMenu', async ({ page }) => {
   await sheet.getByRole('button', { name: 'Çıkış' }).click();
   await expect(page).toHaveURL(/\/giris$/);
   await expect(tabs).toHaveCount(0);
+});
+
+test('phone390_datePickerOpensAsSheet', async ({ page }) => {
+  await login(page, demo(3), DEMO_PASSWORD);
+  await expect(page.getByRole('heading', { name: 'Özet', level: 1 })).toBeVisible();
+  await navigate(page, '/raporlar?r=ozel&from=2026-10-01&to=2026-10-31');
+
+  const from = page.getByRole('button', { name: /Başlangıç/ });
+  await from.click();
+  const sheet = page.getByRole('dialog', { name: 'Başlangıç' });
+  await expect(sheet).toHaveAttribute('aria-modal', 'true');
+  await expect(sheet.getByRole('grid', { name: 'Ekim 2026' })).toBeVisible();
+  await sheet.getByRole('gridcell', { name: '5 Ekim 2026 Pazartesi' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page).toHaveURL(/from=2026-10-05/);
+  await expect(from).toContainText('05.10.2026');
 });

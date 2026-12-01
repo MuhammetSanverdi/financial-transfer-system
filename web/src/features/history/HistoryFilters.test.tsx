@@ -20,6 +20,7 @@ describe('HistoryFilters', () => {
   afterEach(() => {
     session.clear();
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('HistoryFilters_MinGreaterThanMax_ShowsErrorAndDoesNotQuery', async () => {
@@ -118,6 +119,31 @@ describe('HistoryFilters', () => {
     expect(await screen.findByRole('link', { name: 'Giden transfer' })).toBeInTheDocument();
     expect(router.state.location.search).toBe('');
     expect(screen.queryByRole('button', { name: 'Filtreleri temizle' })).not.toBeInTheDocument();
+  });
+
+  it('HistoryFilters_PickDate_UpdatesUrlAndQuery', async () => {
+    // The empty "to" picker opens on today's month.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-18T09:00:00Z'));
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(
+      routeFetch({
+        'GET /api/accounts/a1': json({ data: account() }),
+        'GET /api/accounts/a1/transactions': json({ data: historyPage([first]) }),
+      }),
+    );
+    const router = renderApp('/hesaplar/a1?from=2026-11-10');
+    await screen.findByRole('link', { name: 'Giden transfer' });
+    expect(screen.getByRole('button', { name: /Başlangıç/ })).toHaveTextContent('10.11.2026');
+
+    await user.click(screen.getByRole('button', { name: /Bitiş/ }));
+    // "to" cannot start before "from".
+    expect(screen.getByRole('gridcell', { name: '9 Kasım 2026 Pazartesi' })).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('gridcell', { name: '12 Kasım 2026 Perşembe' }));
+
+    expect(router.state.location.search).toBe('?from=2026-11-10&to=2026-11-12');
+    expect(historyRequests(fetchMock).at(-1)?.get('To')).toBe('2026-11-12');
+    expect(screen.getByRole('button', { name: /Bitiş/ })).toHaveTextContent('12.11.2026');
   });
 
   it('HistoryFilters_ImpossibleDateInUrl_ShowsErrorAndDoesNotQuery', async () => {

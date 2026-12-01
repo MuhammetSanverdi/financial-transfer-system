@@ -4,6 +4,22 @@
   box-sizing: border-box;
 }
 
+:root {
+  /* native leftovers (scrollbars, autofill lists) follow the dark theme */
+  color-scheme: dark;
+}
+
+/* thin scrollbars in every scrollable panel */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+  color: var(--ink);
+}
+
 body {
   margin: 0;
   background: var(--bg);

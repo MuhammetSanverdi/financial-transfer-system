@@ -47,6 +47,21 @@
 .input:focus-visible {
   outline: none;
 }
+/* Chrome autofill paints a light box; keep the field's own colours */
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ink);
+  caret-color: var(--ink);
+  box-shadow: 0 0 0 100px var(--bg) inset;
+  transition: background-color 9999s;
+}
+/* the search field's native clear button */
+.input::-webkit-search-cancel-button,
+.input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
 .input::placeholder {
   color: var(--muted);
   opacity: 1;
