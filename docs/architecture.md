@@ -500,6 +500,43 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   Rejected: raw SQL inserts (would bypass the ledger, summaries and the immutability rules) and seeding over HTTP
   (rate limits, slower, needs a running server).
 
+## Frontend
+
+- **SPA, not Next.js.** `web/` is a Vite + React 19 single-page app with React Router, TanStack Query and CSS Modules.
+  Every page sits behind a login and talks to an existing JSON API, so server rendering, server components and a
+  server-side session layer would add moving parts without a benefit. API types are generated from
+  `docs/openapi.json` (`npm run gen:api`), so the client cannot drift from the DTOs silently.
+- **Same origin through nginx.** The image builds the app on `node:24-alpine` and serves `dist/` from
+  `nginx-unprivileged` (non-root, port 8080, host port 3000). nginx proxies `/api/` to the API, so there is no CORS and
+  the `ft_refresh` cookie (`SameSite=Strict`, path `/api/auth`) is first-party. SPA routes fall back to `index.html`;
+  hashed `/assets/` are cached for a year, everything else is revalidated. Headers: CSP (`default-src 'self'`, Google
+  Fonts allowed for Instrument Sans, `frame-ancestors 'none'`), `nosniff`, `strict-origin-when-cross-origin`.
+- **Forwarded headers.** nginx sets `X-Forwarded-For`/`-Proto`; compose pins the web container to `172.28.0.10` and
+  enables `ForwardedHeaders` with `172.28.0.10/32` as the only trusted proxy, so only the nginx container is trusted.
+  With `ForwardLimit = 1` only the address nginx appended is used, so a client going through nginx cannot spoof its IP
+  for the per-IP `auth` rate limit; a direct call to the published `:8080` is rate-limited by its own address, and its
+  `X-Forwarded-For` is ignored. No `depends_on` health condition: the chiseled API image has no shell or curl for a
+  healthcheck, and nginx only needs the `api` name to resolve.
+- **Session.** The access token lives only in a module variable (never `localStorage`); the refresh token stays in the
+  HttpOnly cookie. On start the app calls `/api/auth/refresh` to restore the session (a network error or 429 shows a
+  retry screen instead of logging the user out). A 401 triggers one refresh and one retry; refreshes are single-flight,
+  so several queries that expire together share one refresh request. That matters because refresh tokens rotate and
+  presenting a rotated token revokes the whole family. A rejected refresh clears the session and sends the user to
+  `/giris?next=<path>` once; the auth endpoints themselves never trigger a refresh, so it cannot loop.
+- **Idempotency in the UI.** A money intent (`useMoneyIntent`) creates its `Idempotency-Key` with
+  `crypto.randomUUID()` when the confirm dialog opens and binds it to the parsed request body. A lost response or 5xx
+  keeps the dialog open with "Tekrar dene", which resends the same key and body, so the server replays the stored
+  outcome (`Idempotency-Replayed: true`) instead of executing twice. Editing the form makes a new intent; a 201, 422 or
+  409 ends it. The in-flight guard is a ref, so a double click or Enter + click in the same tick sends one request.
+  The review caught one hole: after an unknown outcome the page refetches balances, and the form was gated on the
+  query *status*, so a failed background refetch unmounted the form together with the intent's key; a retry would then
+  have used a new key. The form is now gated on the data being present, which a failed refetch keeps.
+- **Tests.** Vitest + Testing Library for units and components; Playwright runs against the compose stack (desktop
+  Chromium and a 390 px WebKit phone) and checks balances through the API, e.g. that the retry after an aborted
+  response debits once. The tests keep one signed-in page per role and navigate client-side: a saved storage state
+  cannot be reused per test because the rotated refresh cookie would be replayed, and each page load costs one
+  request against the auth limit.
+
 ## Scaling path
 
 Measured limit today (see [tests/Load/README.md](../tests/Load/README.md)): with all traffic on five hot accounts,

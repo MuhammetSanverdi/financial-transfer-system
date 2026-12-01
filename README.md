@@ -1,7 +1,8 @@
 # FinancialTransfer
 
-Backend for a small money-transfer system: customers, accounts in TRY/USD/EUR, deposits, withdrawals, transfers
-(single and batch), transaction history and reports. Built with .NET 10, ASP.NET Core, EF Core and PostgreSQL.
+A small money-transfer system: customers, accounts in TRY/USD/EUR, deposits, withdrawals, transfers
+(single and batch), transaction history and reports. Backend: .NET 10, ASP.NET Core, EF Core and PostgreSQL.
+Web client (`web/`): React 19 single-page app in Turkish, served by nginx on the same origin as the API.
 
 Key properties:
 
@@ -13,12 +14,13 @@ Key properties:
 - **Fast reads.** Keyset-paged history, streamed CSV export, reports from per-day summary rows.
 
 Design decisions: [docs/architecture.md](docs/architecture.md). Endpoints: [docs/api.md](docs/api.md)
-(OpenAPI: [docs/openapi.json](docs/openapi.json)). A web client is planned as a separate project.
+(OpenAPI: [docs/openapi.json](docs/openapi.json)).
 
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download) (see `global.json`)
 - Docker (Docker Desktop or Docker Engine with the compose plugin)
+- Node.js 24 (only to run the web client's tests or its dev server outside Docker)
 
 ## Run with Docker Compose
 
@@ -27,12 +29,13 @@ cp .env.example .env        # optional: change secrets and ports; without it the
 docker compose up --build
 ```
 
-Compose starts PostgreSQL 17 and the API, applies the migrations, creates the admin user and seeds demo data
-(5 customers with about 60 days of history). If port 5432 is already in use on your machine, set another host port,
-for example `POSTGRES_PORT=55432 docker compose up --build` (or in `.env`).
+Compose starts PostgreSQL 17, the API and the web client, applies the migrations, creates the admin user and seeds
+demo data (5 customers with about 60 days of history). If port 5432 or 3000 is already in use on your machine, set
+another host port, for example `POSTGRES_PORT=55432 WEB_PORT=3100 docker compose up --build` (or in `.env`).
 
 | URL | |
 |---|---|
+| http://localhost:3000 | Web client (nginx; proxies `/api` to the API) |
 | http://localhost:8080/scalar | API reference (Scalar UI), with a "Bearer" auth field |
 | http://localhost:8080/openapi/v1.json | OpenAPI document |
 | http://localhost:8080/health | Health check (database) |
@@ -57,6 +60,23 @@ TOKEN=$(curl -s http://localhost:8080/api/auth/login -H 'Content-Type: applicati
 curl -s http://localhost:8080/api/accounts/me -H "Authorization: Bearer $TOKEN" | jq
 ```
 
+## Web client
+
+Open http://localhost:3000 and sign in with a demo customer or the admin (table above). The UI is in Turkish.
+
+| Screen | Path | What it covers |
+|---|---|---|
+| Giriş / Şifre değiştir | `/giris`, `/sifre-degistir` | Sign-in; a customer created by the admin must change the temporary password first |
+| Özet | `/` | Balances per currency, last 30 days in/out, accounts, recent transactions |
+| Hesaplarım, hesap detayı | `/hesaplar`, `/hesaplar/:id` | Accounts, opening an account; history with filters, "load more" paging and CSV export |
+| İşlem detayı | `/islemler/:transactionNumber` | One transaction with the caller's ledger lines |
+| Transfer, Toplu transfer | `/transfer`, `/toplu-transfer` | Recipient lookup, confirm step, safe retry after a lost response; all-or-nothing batch |
+| Raporlar | `/raporlar` | Account statement, daily/weekly/monthly totals, completed vs failed stats (admin: any scope) |
+| Yönetim | `/yonetim/musteriler`, `/yonetim/islemler` | Admin: customers and their accounts (create, edit, activate/passivate), all transactions, deposits and withdrawals |
+
+For development with hot reload, run the API (compose or `dotnet run`) and `npm run dev` in `web/`
+(http://localhost:5173; Vite proxies `/api` to http://localhost:8080).
+
 ## Run locally (without the API container)
 
 ```bash
@@ -74,10 +94,25 @@ port, set `ConnectionStrings__FinancialTransferDb`.
 dotnet test --solution FinancialTransfer.slnx
 ```
 
-297 tests: unit tests (domain rules, validators, handlers, decorators) and integration tests that run the API with
+299 tests: unit tests (domain rules, validators, handlers, decorators) and integration tests that run the API with
 `WebApplicationFactory` against a real PostgreSQL started by Testcontainers, so **Docker must be running**. The
 integration tests include the concurrency proofs (parallel withdrawals, cross transfers, idempotent retries, a
 deactivation racing deposits).
+
+Web client (in `web/`, after `npm ci`):
+
+```bash
+npm test                                  # unit and component tests (Vitest, Testing Library)
+npm run lint && npm run typecheck && npm run build
+npx playwright install chromium webkit    # once
+npm run e2e                               # Playwright against the running compose stack on http://localhost:3000
+```
+
+The end-to-end tests need `docker compose up -d --build` with the demo seed (use `E2E_BASE_URL=http://localhost:3100`
+with another `WEB_PORT`). They cover sign-in, transfers (success, insufficient funds, a lost response retried with the
+same key without a second debit, double submit), history filters and paging, admin customer creation and account
+passivation, the session refresh, foreign URLs, amount input, a 390 px phone (WebKit) and axe accessibility checks.
+They share one client IP, so a run may wait out the auth rate limit (10/min) once.
 
 ## Load test
 
@@ -120,6 +155,7 @@ tests/
   FinancialTransfer.UnitTests/
   FinancialTransfer.IntegrationTests/
   Load/                                k6 script and load-test compose override
+web/                                   React SPA (src/, e2e/ Playwright tests, Dockerfile, nginx.conf)
 docs/
   architecture.md  api.md  openapi.json
 docker-compose.yml  .env.example  Directory.Build.props  Directory.Packages.props  global.json
