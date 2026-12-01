@@ -16,5 +16,7 @@ export default defineConfig({
     css: false,
     // e2e/ belongs to Playwright.
     include: ['src/**/*.test.{ts,tsx}'],
+    // Above asyncUtilTimeout (5 s) so a slow wait fails with its own message, not a test timeout.
+    testTimeout: 15000,
   },
 });
