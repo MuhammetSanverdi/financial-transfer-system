@@ -6,11 +6,11 @@ import { useAccount } from '../api/queries';
 import { session } from '../api/session';
 import { CashDeskProvider } from '../features/cash/CashDesk';
 import { SendMoneyProvider, useSendMoney } from '../features/transfer/SendMoney';
-import { ArrowLeftRight } from 'lucide-react';
 import { IconLogout } from '../ui/icons';
 import { isLink, itemKey, menuFor, pageTitle, passwordItem, type Menu, type MenuItem } from './menu';
 import { TabBar } from './TabBar';
 import { useSession } from './useSession';
+import { BrandLogo } from '../ui/BrandLogo';
 import styles from './Shell.module.css';
 
 function NavItem({ item }: { item: MenuItem }) {
@@ -131,9 +131,7 @@ export function Shell() {
           {restricted ? null : (
             <nav className={`${styles.side} ${styles.glass} no-print`} aria-label="Ana gezinme">
               <div className={styles.brand}>
-                <span className={styles.logo} aria-hidden="true">
-                  <ArrowLeftRight size={18} strokeWidth={2.2} />
-                </span>
+                <BrandLogo className={styles.logo} />
                 <span className={styles.brandText}>
                   FinancialTransfer
                   <span className={styles.section}>{menu.section}</span>

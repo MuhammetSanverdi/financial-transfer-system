@@ -8,6 +8,7 @@ import type { components } from '../../api/schema';
 import { roleHome, safeNext } from '../../app/nextPath';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
+import { BrandLogo } from '../../ui/BrandLogo';
 import { IconLock } from '../../ui/icons';
 import styles from './AuthCard.module.css';
 
@@ -85,7 +86,10 @@ export function LoginPage() {
     <div className={styles.screen}>
       <form className={styles.card} onSubmit={(e) => void onSubmit(e)} noValidate>
         <div>
-          <div className={styles.brand}>FinancialTransfer</div>
+          <div className={styles.brand}>
+            <BrandLogo />
+            FinancialTransfer
+          </div>
           <h1 className={styles.title}>Giriş yapın</h1>
           <p className={styles.sub}>Hesaplarınıza ve işlemlerinize erişmek için.</p>
         </div>

@@ -27,6 +27,9 @@
   box-shadow: var(--shadow-float);
 }
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
