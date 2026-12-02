@@ -87,7 +87,7 @@ export function LoginPage() {
       <form className={styles.card} onSubmit={(e) => void onSubmit(e)} noValidate>
         <div>
           <div className={styles.brand}>
-            <BrandLogo />
+            <BrandLogo large />
             FinancialTransfer
           </div>
           <h1 className={styles.title}>Giriş yapın</h1>
