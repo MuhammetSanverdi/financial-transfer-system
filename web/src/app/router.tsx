@@ -14,6 +14,8 @@ import { NotFound } from './NotFound';
 import { CustomersPage } from '../features/admin-customers/CustomersPage';
 import { CustomerDetailPage } from '../features/admin-customers/CustomerDetailPage';
 import { TransactionsPage } from '../features/admin-transactions/TransactionsPage';
+import { BatchesPage } from '../features/admin-batches/BatchesPage';
+import { BatchDetailPage } from '../features/admin-batches/BatchDetailPage';
 import { RequireAuth } from './RequireAuth';
 import { Shell } from './Shell';
 import { useSession } from './useSession';
@@ -54,6 +56,8 @@ export const routes: RouteObject[] = [
           { path: 'yonetim/musteriler', element: <CustomersPage /> },
           { path: 'yonetim/musteriler/:id', element: <CustomerDetailPage /> },
           { path: 'yonetim/islemler', element: <TransactionsPage /> },
+          { path: 'yonetim/toplu-transferler', element: <BatchesPage /> },
+          { path: 'yonetim/toplu-transferler/:id', element: <BatchDetailPage /> },
         ],
       },
       { path: '*', element: <NotFound /> },

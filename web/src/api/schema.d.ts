@@ -1167,6 +1167,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transfer-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists batch transfers, newest first, completed and failed alike. */
+        get: {
+            parameters: {
+                query?: {
+                    Status?: components["schemas"]["TransactionStatus"];
+                    Page?: number;
+                    PageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SuccessDataResultOfPagedResponseOfTransferBatchResponse"];
+                        "application/json": components["schemas"]["SuccessDataResultOfPagedResponseOfTransferBatchResponse"];
+                        "text/json": components["schemas"]["SuccessDataResultOfPagedResponseOfTransferBatchResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transfer-batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Returns a batch transfer with its items; a failed batch has none. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SuccessDataResultOfTransferBatchDetailResponse"];
+                        "application/json": components["schemas"]["SuccessDataResultOfTransferBatchDetailResponse"];
+                        "text/json": components["schemas"]["SuccessDataResultOfTransferBatchDetailResponse"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1337,6 +1419,15 @@ export interface components {
             /** Format: int32 */
             totalCount: number;
         };
+        PagedResponseOfTransferBatchResponse: {
+            items: components["schemas"]["TransferBatchResponse"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            totalCount: number;
+        };
         PeriodicReportItem: {
             /** Format: date */
             periodStart: string;
@@ -1456,6 +1547,15 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        SuccessDataResultOfPagedResponseOfTransferBatchResponse: {
+            data: components["schemas"]["PagedResponseOfTransferBatchResponse"];
+            isSuccess?: boolean;
+            message?: null | string;
+            errorType?: components["schemas"]["ErrorType"];
+            errors?: null | {
+                [key: string]: string[];
+            };
+        };
         SuccessDataResultOfSummaryReportResponse: {
             data: components["schemas"]["SummaryReportResponse"];
             isSuccess?: boolean;
@@ -1485,6 +1585,15 @@ export interface components {
         };
         SuccessDataResultOfTransactionStatsResponse: {
             data: components["schemas"]["TransactionStatsResponse"];
+            isSuccess?: boolean;
+            message?: null | string;
+            errorType?: components["schemas"]["ErrorType"];
+            errors?: null | {
+                [key: string]: string[];
+            };
+        };
+        SuccessDataResultOfTransferBatchDetailResponse: {
+            data: components["schemas"]["TransferBatchDetailResponse"];
             isSuccess?: boolean;
             message?: null | string;
             errorType?: components["schemas"]["ErrorType"];
@@ -1588,6 +1697,34 @@ export interface components {
             completedAmount: number;
             /** Format: double */
             failedAmount: number;
+        };
+        TransferBatchDetailResponse: {
+            batch: components["schemas"]["TransferBatchResponse"];
+            items: components["schemas"]["TransferBatchItemResponse"][];
+        };
+        TransferBatchItemResponse: {
+            transactionNumber: string;
+            targetAccountNumber: string;
+            targetCustomerName: string;
+            /** Format: double */
+            amount: number;
+        };
+        TransferBatchResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            sourceAccountId: string;
+            sourceAccountNumber: string;
+            customerName: string;
+            currency: components["schemas"]["Currency"];
+            /** Format: int32 */
+            itemCount: number;
+            /** Format: double */
+            totalAmount: number;
+            status: components["schemas"]["TransactionStatus"];
+            failureReason: null | string;
         };
         TransferCommandRequest: {
             /** Format: uuid */

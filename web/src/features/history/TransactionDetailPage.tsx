@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useLocation, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { ApiError } from '../../api/errors';
 import { useMyAccounts, useTransaction, type Account, type TransactionDetail } from '../../api/queries';
 import { BackLink } from '../../app/BackLink';
@@ -149,7 +149,15 @@ function Receipt({ t, direction, isCustomer, own, back }: ReceiptProps) {
   else if (failed) rows.push({ label: 'Bakiye', value: 'Değişmedi' });
   // Only when it adds something: most transactions complete within the same minute.
   if (completed && completed !== created) rows.push({ label: 'Tamamlanma', value: <span className="num">{completed}</span> });
-  if (t.batchId) rows.push({ label: 'Toplu transfer', value: <span className="num">{t.batchId}</span> });
+  if (t.batchId)
+    rows.push({
+      label: 'Toplu transfer',
+      value: isCustomer ? (
+        <span className="num">{t.batchId}</span>
+      ) : (
+        <Link to={`/yonetim/toplu-transferler/${t.batchId}`}>Toplu transferi aç</Link>
+      ),
+    });
   rows.push({
     label: 'İşlem no',
     value: (

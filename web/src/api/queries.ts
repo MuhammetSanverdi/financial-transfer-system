@@ -1,7 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch, type ApiResult } from './client';
 import type { components } from './schema';
-import type { AccountStatus } from '../lib/labels';
+import type { AccountStatus, TransactionStatus } from '../lib/labels';
 
 type Schemas = components['schemas'];
 export type Account = Schemas['AccountResponse'];
@@ -26,6 +26,9 @@ export type UpdateCustomerRequest = Schemas['UpdateCustomerCommandRequest'];
 export type DepositRequest = Schemas['DepositCommandRequest'];
 export type WithdrawRequest = Schemas['WithdrawCommandRequest'];
 export type BatchTransferResult = Schemas['BatchTransferResponse'];
+export type TransferBatch = Schemas['TransferBatchResponse'];
+export type TransferBatchPage = Schemas['PagedResponseOfTransferBatchResponse'];
+export type TransferBatchDetail = Schemas['TransferBatchDetailResponse'];
 
 // One place for cache keys, so mutations invalidate exactly what screens read.
 export const queryKeys = {
@@ -38,6 +41,8 @@ export const queryKeys = {
   customer: (id: string) => ['customer', id] as const,
   transactions: (filter: object) => ['transactions', filter] as const,
   lookup: (accountNumber: string) => ['lookup', accountNumber] as const,
+  batches: (params: object) => ['batches', params] as const,
+  batch: (id: string) => ['batch', id] as const,
 };
 
 async function get<T>(path: string, signal: AbortSignal): Promise<T> {
@@ -202,6 +207,25 @@ export function useCustomers(search: string, page: number) {
     queryKey: queryKeys.customers(params),
     queryFn: ({ signal }) => get<CustomerPage>(`/api/customers?${new URLSearchParams(params)}`, signal),
     placeholderData: keepPreviousData,
+  });
+}
+
+export const BATCH_PAGE_SIZE = 20;
+
+export function useTransferBatches(status: TransactionStatus | null, page: number) {
+  const params: Record<string, string> = { Page: String(page), PageSize: String(BATCH_PAGE_SIZE) };
+  if (status) params.Status = status;
+  return useQuery({
+    queryKey: queryKeys.batches(params),
+    queryFn: ({ signal }) => get<TransferBatchPage>(`/api/transfer-batches?${new URLSearchParams(params)}`, signal),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useTransferBatch(id: string) {
+  return useQuery({
+    queryKey: queryKeys.batch(id),
+    queryFn: ({ signal }) => get<TransferBatchDetail>(`/api/transfer-batches/${encodeURIComponent(id)}`, signal),
   });
 }
 

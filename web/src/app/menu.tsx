@@ -37,7 +37,13 @@ const adminMenu: Menu = {
   detailTab: '/yonetim/islemler',
   groups: [
     { label: 'Müşteriler', items: [{ to: '/yonetim/musteriler', label: 'Müşteriler', icon: <IconUsers />, tab: 'Müşteriler' }] },
-    { label: 'Para', items: [{ to: '/yonetim/islemler', label: 'İşlemler', icon: <IconClock />, tab: 'İşlemler' }] },
+    {
+      label: 'Para',
+      items: [
+        { to: '/yonetim/islemler', label: 'İşlemler', icon: <IconClock />, tab: 'İşlemler' },
+        { to: '/yonetim/toplu-transferler', label: 'Toplu transferler', icon: <IconBatch size={17} /> },
+      ],
+    },
     { label: 'Raporlar', items: [{ to: '/raporlar', label: 'Raporlar', icon: <IconChart />, tab: 'Raporlar' }] },
   ],
 };

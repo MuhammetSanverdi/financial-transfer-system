@@ -100,7 +100,7 @@ describe('TabBar', () => {
     expect(screen.queryByRole('dialog', { name: 'Menü' })).not.toBeInTheDocument();
   });
 
-  it('MenuSheet_Admin_HasOnlyPasswordAndLogout', async () => {
+  it('MenuSheet_Admin_HasBatchesPasswordAndLogout', async () => {
     const user = userEvent.setup();
     signIn('Admin');
     renderApp('/raporlar');
@@ -110,7 +110,7 @@ describe('TabBar', () => {
     const links = within(sheet)
       .getAllByRole('link')
       .map((l) => l.textContent);
-    expect(links).toEqual(['Şifre değiştir']);
+    expect(links).toEqual(['Toplu transferler', 'Şifre değiştir']);
     expect(within(sheet).getByRole('button', { name: 'Çıkış' })).toBeInTheDocument();
   });
 
