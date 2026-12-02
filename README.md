@@ -49,7 +49,8 @@ Stop and delete the data with `docker compose down -v`. The demo seed runs only 
 | Admin | `admin@financialtransfer.local` (`ADMIN_EMAIL`) | `Admin123!` (`ADMIN_PASSWORD`) |
 | Customer | `demo1@financialtransfer.local` … `demo5@financialtransfer.local` | `Demo123!` |
 
-Each demo customer has a TRY account and a USD or EUR account. The admin values come from `.env` or the compose
+Each demo customer has a TRY account and a USD or EUR account; demo3 also has a passive "Old TRY" account. The history
+includes failed transactions (insufficient funds, passive account, currency mismatch), a completed and a failed batch. The admin values come from `.env` or the compose
 defaults. Customers created by the admin must change their password on first sign-in.
 
 Quick try:

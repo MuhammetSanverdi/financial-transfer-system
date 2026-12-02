@@ -497,7 +497,9 @@ application-level locks (`SemaphoreSlim`, Redis locks), which do not cover a sec
   so balances, ledger entries and daily summaries are written by the same code as real requests and stay consistent.
   The handlers and the processor are built with a backdated seed clock (a `TimeProvider` the seeder moves forward before
   each movement), which spreads ~30 movements per customer over the last 60 days; a fixed `Random` seed makes the history
-  repeatable. Any creation or movement that does not succeed throws, so startup fails loudly; the data already committed
+  repeatable. A few planned edge cases go through the same paths: an account closed with the status handler, one failed
+  transaction per failure reason, and a completed and a failed (all-or-nothing) batch. Every step has an expected outcome
+  (success or a specific failure reason), and any other outcome throws, so startup fails loudly; the data already committed
   stays and the guard then skips the seed, so a failed demo seed is fixed by resetting the volume (`docker compose down -v`).
   Rejected: raw SQL inserts (would bypass the ledger, summaries and the immutability rules) and seeding over HTTP
   (rate limits, slower, needs a running server).

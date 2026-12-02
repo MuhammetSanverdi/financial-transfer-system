@@ -41,7 +41,7 @@ function jsonHeaders(token) {
 function getTryAccounts(token) {
   const res = http.get(`${BASE_URL}/api/accounts/me`, { headers: jsonHeaders(token), tags: { name: 'accounts' } });
   if (res.status !== 200) throw new Error(`GET /api/accounts/me failed: ${res.status} ${res.body}`);
-  return res.json('data').filter((a) => a.currency === 'TRY');
+  return res.json('data').filter((a) => a.currency === 'TRY' && a.status === 'Active');
 }
 
 export function setup() {
