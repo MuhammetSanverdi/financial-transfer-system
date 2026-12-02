@@ -13,7 +13,7 @@ Key properties:
 - **Safe retries.** Money endpoints require an `Idempotency-Key`; a retry replays the stored outcome.
 - **Fast reads.** Keyset-paged history, streamed CSV export, reports from per-day summary rows.
 
-Design decisions: [docs/architecture.md](docs/architecture.md). Endpoints: [docs/api.md](docs/api.md)
+Design decisions: [docs/architecture.md](docs/architecture.md) (one-page summary in its "At a glance" section). Endpoints: [docs/api.md](docs/api.md)
 (OpenAPI: [docs/openapi.json](docs/openapi.json)).
 
 ## Prerequisites

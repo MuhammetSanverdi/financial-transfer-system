@@ -3,6 +3,35 @@
 How the backend is built and why. Each section states what we chose, why, and what we rejected. The API is described
 in [api.md](api.md); the load test in [tests/Load/README.md](../tests/Load/README.md).
 
+## At a glance
+
+A one-page summary; the sections below give the details and the rejected alternatives.
+
+**Architecture.** Clean Architecture in five projects: Domain ← Application ← Persistence / Infrastructure ← WebAPI.
+Application uses CQRS with its own `ICommand`/`IQuery` handlers (no MediatR). Logging, validation and transactions are
+decorators around the handlers. Expected failures are result values (`IDataResult<T>` + `ErrorType`), not exceptions.
+Entities guard their own rules (`Account.Debit/Credit`).
+
+**Technical choices.**
+
+| Area | Choice | Why |
+|---|---|---|
+| Stack | .NET 10, ASP.NET Core, EF Core, PostgreSQL | Strong transactions, row locks, constraints and triggers in one database |
+| Money movement | One DB transaction, `SELECT … ORDER BY id FOR NO KEY UPDATE`, checks after the lock | No overdraft or lost update under concurrency; fixed lock order prevents deadlocks; `NO KEY UPDATE` does not block FK inserts |
+| History | Immutable ledger (`balance_after` per entry); triggers reject UPDATE/DELETE | Every balance is explainable and cannot be rewritten |
+| Failures | Business rejections (insufficient funds, passive account, currency mismatch) are stored as `Failed`; invalid input is only a 400 | Audit trail, support and reports; malformed requests do not fill the table |
+| Retries | Required `Idempotency-Key`, unique index + request hash | A repeated request replays the first outcome; a different body with the same key is 409 |
+| Reads | Keyset paging for history, streamed CSV, per-day summary rows for reports | Stable, fast pages and reports that do not scan the ledger |
+| Auth | Identity, 15-min JWT in memory, rotating refresh token in an HttpOnly SameSite=Strict cookie | XSS cannot read the refresh token; reuse of a rotated token revokes the session |
+| Abuse limits | Rate limits: auth per IP, lookup and money per user | Brute force, account enumeration and request floods |
+| Web | React 19 SPA, TanStack Query, served by nginx on the same origin | No CORS; the cookie stays first-party |
+| Delivery | Docker Compose (PostgreSQL, API, nginx + web), migrations and demo seed on startup | One command to run |
+| Tests | xUnit unit tests, integration tests on real PostgreSQL (Testcontainers), Playwright e2e, k6 load test | Concurrency and SQL behavior are tested on the real database |
+
+**Trade-offs.** Synchronous locking serializes requests on the same hot account; that is acceptable here and measured
+in the load test. The next steps (more instances with a shared rate-limit store, read replicas, async settlement with an
+outbox, partitioning) are under [Scaling path](#scaling-path).
+
 ## Layers and dependency rule
 
 ```mermaid
