@@ -31,7 +31,7 @@ flowchart LR
 | History | Immutable ledger (`balance_after` per entry); triggers reject UPDATE/DELETE | Every balance is explainable and cannot be rewritten |
 | Failures | Business rejections (insufficient funds, passive account, currency mismatch) are stored as `Failed`; invalid input is only a 400 | Audit trail, support and reports; malformed requests do not fill the table |
 | Retries | Required `Idempotency-Key`, unique index + request hash | A repeated request replays the first outcome; a different body with the same key is 409 |
-| Batch transfer | All-or-nothing in one transaction; all accounts locked in one ordered statement | No partial batches, no deadlocks between batches |
+| Batch transfer | All-or-nothing in one transaction; all accounts locked in one ordered statement. A failed batch is kept with its reason, counted as failed in the reports and listed for admins | No partial batches, no deadlocks between batches; rejected batches stay auditable |
 | Reads | Keyset paging for history, streamed CSV, per-day summary rows for reports | Stable, fast pages and reports that do not scan the ledger |
 | Auth | Identity, 15-min JWT kept in memory, rotating refresh token in an HttpOnly SameSite=Strict cookie | XSS cannot read the refresh token; reuse of a rotated token revokes the session |
 | Abuse limits | Rate limits: auth per IP, account lookup and money per user | Brute force, account enumeration and request floods |

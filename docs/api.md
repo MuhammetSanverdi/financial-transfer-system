@@ -67,6 +67,13 @@ when `Docs:Enabled=true` (on in compose). The exported document is [`openapi.jso
 | GET | `/api/transactions` | Admin | All transactions, same filters as history, optional `customerId` | 200 | 400 |
 | GET | `/api/transactions/{transactionNumber}` | Admin, Customer (own source, or own target unless a failed transfer) | Transaction with the caller's own ledger entries (admin: all) | 200 | 404 |
 
+### Batch transfers (admin)
+
+| Method | Route | Role | Description | Success | Errors |
+|---|---|---|---|---|---|
+| GET | `/api/transfer-batches?status=&page=&pageSize=` | Admin | Offset-paged list, newest first, completed and failed; source account, customer, item count, total, failure reason | 200 | 400 |
+| GET | `/api/transfer-batches/{id}` | Admin | The batch with its items (transaction number, target, amount); a failed batch has no items | 200 | 404 |
+
 All four `POST` routes require an `Idempotency-Key` header. A business failure (insufficient funds, passive account,
 currency mismatch) is stored as a `Failed` transaction and returned as **422** with that transaction in `data`.
 

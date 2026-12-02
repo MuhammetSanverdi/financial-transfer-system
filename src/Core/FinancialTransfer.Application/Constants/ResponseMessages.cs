@@ -22,5 +22,6 @@ public static class ResponseMessages
     public const string AccountPassive = "The account is passive.";
     public const string CurrencyMismatch = "The source and target account currencies differ.";
     public const string TransactionNotFound = "Transaction not found.";
+    public const string BatchNotFound = "Batch transfer not found.";
     public const string BatchFailed = "The batch transfer failed; no money was moved.";
 }

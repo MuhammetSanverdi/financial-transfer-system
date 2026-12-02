@@ -1579,6 +1579,102 @@
           }
         }
       }
+    },
+    "/api/transfer-batches": {
+      "get": {
+        "tags": [
+          "TransferBatches"
+        ],
+        "summary": "Lists batch transfers, newest first, completed and failed alike.",
+        "parameters": [
+          {
+            "name": "Status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TransactionStatus"
+            }
+          },
+          {
+            "name": "Page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "PageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessDataResultOfPagedResponseOfTransferBatchResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessDataResultOfPagedResponseOfTransferBatchResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessDataResultOfPagedResponseOfTransferBatchResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transfer-batches/{id}": {
+      "get": {
+        "tags": [
+          "TransferBatches"
+        ],
+        "summary": "Returns a batch transfer with its items; a failed batch has none.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessDataResultOfTransferBatchDetailResponse"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessDataResultOfTransferBatchDetailResponse"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessDataResultOfTransferBatchDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2152,6 +2248,35 @@
           }
         }
       },
+      "PagedResponseOfTransferBatchResponse": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferBatchResponse"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PeriodicReportItem": {
         "required": [
           "periodStart",
@@ -2604,6 +2729,41 @@
           }
         }
       },
+      "SuccessDataResultOfPagedResponseOfTransferBatchResponse": {
+        "required": [
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PagedResponseOfTransferBatchResponse"
+          },
+          "isSuccess": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errorType": {
+            "$ref": "#/components/schemas/ErrorType"
+          },
+          "errors": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
       "SuccessDataResultOfSummaryReportResponse": {
         "required": [
           "data"
@@ -2717,6 +2877,41 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/TransactionStatsResponse"
+          },
+          "isSuccess": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errorType": {
+            "$ref": "#/components/schemas/ErrorType"
+          },
+          "errors": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "SuccessDataResultOfTransferBatchDetailResponse": {
+        "required": [
+          "data"
+        ],
+        "type": "object",
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/TransferBatchDetailResponse"
           },
           "isSuccess": {
             "type": "boolean"
@@ -3132,6 +3327,103 @@
           }
         }
       },
+      "TransferBatchDetailResponse": {
+        "required": [
+          "batch",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "batch": {
+            "$ref": "#/components/schemas/TransferBatchResponse"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TransferBatchItemResponse"
+            }
+          }
+        }
+      },
+      "TransferBatchItemResponse": {
+        "required": [
+          "transactionNumber",
+          "targetAccountNumber",
+          "targetCustomerName",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "transactionNumber": {
+            "type": "string"
+          },
+          "targetAccountNumber": {
+            "type": "string"
+          },
+          "targetCustomerName": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "TransferBatchResponse": {
+        "required": [
+          "id",
+          "createdAt",
+          "sourceAccountId",
+          "sourceAccountNumber",
+          "customerName",
+          "currency",
+          "itemCount",
+          "totalAmount",
+          "status",
+          "failureReason"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sourceAccountId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sourceAccountNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "itemCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TransactionStatus"
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "TransferCommandRequest": {
         "required": [
           "sourceAccountId",
@@ -3271,6 +3563,9 @@
     },
     {
       "name": "Transactions"
+    },
+    {
+      "name": "TransferBatches"
     }
   ]
 }

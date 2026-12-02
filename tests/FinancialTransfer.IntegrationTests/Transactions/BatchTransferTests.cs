@@ -79,6 +79,64 @@ public sealed class BatchTransferTests(FinancialTransferApiFactory factory) : Mo
         var batch = await WithDbContextAsync(db => db.TransferBatches.AsNoTracking().SingleAsync(CancellationToken));
         batch.Status.ShouldBe(TransactionStatus.Failed);
         batch.FailureReason.ShouldBe($"{targets[1].Number}: AccountPassive");
+
+        // Counted per item in the reports, like a completed batch; no money in or out.
+        var summary = await WithDbContextAsync(db => db.AccountDailySummaries.AsNoTracking()
+            .SingleAsync(s => s.AccountId == source.Id && s.Type == TransactionType.Transfer, CancellationToken));
+        summary.FailedCount.ShouldBe(3);
+        summary.FailedAmount.ShouldBe(160m);
+        summary.CompletedCount.ShouldBe(0);
+        summary.CompletedOutAmount.ShouldBe(0m);
+    }
+
+    [Fact]
+    public async Task TransferBatches_AsAdmin_ListsCompletedAndFailedNewestFirst_WithItemsForCompleted()
+    {
+        var (source, targets) = await CreateSourceAndTargetsAsync(2);
+        await FundAsync(source.Id, 500m);
+        await SignInAsCustomerAsync("ada@test.local");
+        (await BatchAsync(source.Id, [(targets[1].Number, 30m), (targets[0].Number, 20m)])).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await BatchAsync(source.Id, [(targets[0].Number, 900m)])).StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        await LoginAsAdminAsync();
+
+        var list = await ReadDataAsync(await Client.GetAsync("/api/transfer-batches", CancellationToken));
+
+        list.GetProperty("totalCount").GetInt32().ShouldBe(2);
+        var rows = list.GetProperty("items").EnumerateArray().ToList();
+        rows.Select(r => r.GetProperty("status").GetString()).ShouldBe(["Failed", "Completed"]);
+        rows[0].GetProperty("failureReason").GetString().ShouldBe("InsufficientFunds");
+        rows[1].GetProperty("sourceAccountNumber").GetString().ShouldBe(source.Number);
+        rows[1].GetProperty("customerName").GetString().ShouldBe("Test User");
+        rows[1].GetProperty("itemCount").GetInt32().ShouldBe(2);
+        rows[1].GetProperty("totalAmount").GetDecimal().ShouldBe(50m);
+
+        var failedOnly = await ReadDataAsync(await Client.GetAsync("/api/transfer-batches?status=Failed", CancellationToken));
+        failedOnly.GetProperty("items").EnumerateArray().ShouldHaveSingleItem().GetProperty("status").GetString().ShouldBe("Failed");
+
+        var completed = await ReadDataAsync(await Client.GetAsync($"/api/transfer-batches/{rows[1].GetProperty("id").GetGuid()}", CancellationToken));
+        completed.GetProperty("items").EnumerateArray()
+            .Select(i => (i.GetProperty("targetAccountNumber").GetString(), i.GetProperty("amount").GetDecimal()))
+            .ShouldBe([(targets[1].Number, 30m), (targets[0].Number, 20m)]);
+        var failed = await ReadDataAsync(await Client.GetAsync($"/api/transfer-batches/{rows[0].GetProperty("id").GetGuid()}", CancellationToken));
+        failed.GetProperty("items").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task TransferBatches_AsCustomer_Returns403()
+    {
+        await CreateSourceAndTargetsAsync(0);
+        await SignInAsCustomerAsync("ada@test.local");
+
+        (await Client.GetAsync("/api/transfer-batches", CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task TransferBatches_UnknownIdOrBadStatus_Returns404Or400()
+    {
+        await LoginAsAdminAsync();
+
+        (await Client.GetAsync($"/api/transfer-batches/{Guid.NewGuid()}", CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await Client.GetAsync("/api/transfer-batches?status=Lost", CancellationToken)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Fact]

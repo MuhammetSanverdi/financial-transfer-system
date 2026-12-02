@@ -213,6 +213,9 @@ public sealed class MoneyMovementProcessor(
             if (CheckBatch(source, request.Items, accounts, totalAmount) is { } failure)
             {
                 batch.Fail(failure.AccountNumber is null ? failure.Reason.ToString() : $"{failure.AccountNumber}: {failure.Reason}", now);
+                // Counted per item, like a completed batch, so the failed share in the reports covers batches too.
+                await dailySummaryRepository.UpsertAsync(new AccountDailySummaryDelta(source.Id, businessDate, TransactionType.Transfer,
+                    source.Currency, InAmount: 0m, OutAmount: 0m, CompletedCount: 0, FailedCount: request.Items.Count, FailedAmount: totalAmount), cancellationToken);
                 logger.LogInformation("Batch {BatchId} failed: {FailureReason} on account {AccountNumber}",
                     batch.Id, failure.Reason, MaskAccountNumber(failure.AccountNumber));
             }
