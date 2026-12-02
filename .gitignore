@@ -21,3 +21,6 @@ web/playwright-report
 # macOS
 .DS_Store
 .playwright-mcp/
+
+# Long design notes, kept local
+docs/architecture-full.md
