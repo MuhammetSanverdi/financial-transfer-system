@@ -13,7 +13,7 @@ Key properties:
 - **Safe retries.** Money endpoints require an `Idempotency-Key`; a retry replays the stored outcome.
 - **Fast reads.** Keyset-paged history, streamed CSV export, reports from per-day summary rows.
 
-Design decisions: [docs/architecture.md](docs/architecture.md). Endpoints: [docs/api.md](docs/api.md)
+Design decisions: [docs/architecture.md](docs/architecture.md) (Türkçe: [docs/architecture.tr.md](docs/architecture.tr.md)). Endpoints: [docs/api.md](docs/api.md)
 (OpenAPI: [docs/openapi.json](docs/openapi.json)).
 
 ## Prerequisites
@@ -158,6 +158,6 @@ tests/
   Load/                                k6 script and load-test compose override
 web/                                   React SPA (src/, e2e/ Playwright tests, Dockerfile, nginx.conf)
 docs/
-  architecture.md  api.md  openapi.json
+  architecture.md  architecture.tr.md  api.md  openapi.json
 docker-compose.yml  .env.example  Directory.Build.props  Directory.Packages.props  global.json
 ```

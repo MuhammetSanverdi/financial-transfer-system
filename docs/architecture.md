@@ -1,7 +1,7 @@
 # Architecture & Decisions
 
 A short overview of how the system is built and why. Endpoints are described in [api.md](api.md); the load test in
-[tests/Load/README.md](../tests/Load/README.md).
+[tests/Load/README.md](../tests/Load/README.md). Turkish version: [architecture.tr.md](architecture.tr.md).
 
 ## Architecture
 
